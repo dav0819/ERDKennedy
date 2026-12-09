@@ -1,0 +1,2600 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ERD Studio — Editor E-R interattivo</title>
+<style>
+  :root{--bg:#f7f9fc;--panel:#fff;--line:#d0d7de;--text:#1f2328;--muted:#57606a;
+    --accent:#0969da;--danger:#cf222e;--ok:#1a7f37;--warn:#9a6700;--canvas:#fbfcfd;}
+  *{box-sizing:border-box}
+  html,body{height:100%;margin:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    background:var(--bg);color:var(--text);display:flex;flex-direction:column;
+    overflow:hidden;font-size:13px}
+  header{display:flex;align-items:center;gap:6px;padding:8px 12px;
+    border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+  header h1{font-size:15px;margin:0 10px 0 0}
+  header h1 span{color:var(--accent)}
+  button{border:1px solid var(--line);background:#fff;color:var(--text);
+    padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px}
+  button:hover{border-color:#8c959f;background:#f3f4f6}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{color:var(--danger);border-color:#ffcecb}
+  button.active{border-color:var(--accent);background:#ddf4ff}
+  main{flex:1;display:flex;min-height:0}
+  aside{width:250px;min-width:220px;overflow:auto;border-right:1px solid var(--line);
+    background:var(--panel);padding:12px}
+  aside h2{font-size:12px;margin:0 0 8px;color:var(--muted);text-transform:uppercase;
+    letter-spacing:.5px}
+  .tool-group{display:flex;flex-direction:column;gap:5px;margin-bottom:14px}
+  .tool-group button{text-align:left;display:flex;align-items:center;gap:8px}
+  .tool-icon{font-size:15px;width:18px;text-align:center}
+  #canvasWrap{flex:1;position:relative;min-width:0;background:var(--canvas)}
+  svg{width:100%;height:100%;display:block;touch-action:none}
+  svg text{user-select:none}
+  svg .editable-text{pointer-events:all;cursor:text}
+  svg .entity-body{cursor:move}
+  svg .assoc-body{cursor:move}
+  svg .attr-dot{cursor:grab}
+  svg .card-text{pointer-events:all;cursor:pointer}
+  svg .selected-attr{filter:drop-shadow(0 0 3px #0969da)}
+  #hint{position:absolute;left:12px;bottom:12px;padding:6px 10px;border-radius:6px;
+    background:rgba(255,255,255,.95);border:1px solid var(--line);color:var(--muted);
+    font-size:11px;pointer-events:none}
+  #hint.active{border-color:var(--accent);color:var(--accent)}
+  #inlineEditor{position:fixed;display:none;padding:2px 4px;border:2px solid var(--accent);
+    border-radius:3px;outline:none;background:#fff;color:var(--text);
+    font-family:system-ui,sans-serif;z-index:1000;box-shadow:0 2px 8px rgba(9,105,218,.15)}
+  #cardPopover{position:fixed;display:none;background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:6px;box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:1001}
+  #cardPopover button{display:block;width:100%;text-align:left;margin-bottom:3px;
+    font-family:ui-monospace,monospace;padding:5px 8px;border-radius:4px;border:none;
+    background:transparent;cursor:pointer}
+  #cardPopover button:hover{background:#ddf4ff}
+  #cardPopover input{width:100%;padding:4px 6px;border:1px solid var(--line);
+    border-radius:4px;font-size:11px;font-family:ui-monospace,monospace;margin-top:4px}
+  #ctxMenu{position:fixed;display:none;background:#fff;border:1px solid var(--line);
+    border-radius:8px;padding:4px;box-shadow:0 6px 18px rgba(0,0,0,.15);z-index:1002;
+    min-width:180px;font-size:12px}
+  #ctxMenu button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;
+    padding:6px 10px;border:none;background:transparent;border-radius:4px;cursor:pointer;
+    color:var(--text);font-size:12px}
+  #ctxMenu button:hover{background:#ddf4ff}
+  #ctxMenu .sep{height:1px;background:var(--line);margin:4px 0}
+  #ctxMenu .danger{color:var(--danger)}
+
+  /* ===== TENDINE CONTESTUALI (grandi) ===== */
+  #selToolbar{
+    position:fixed; display:none; gap:6px;
+    background:#fff; border:1px solid var(--line);
+    border-radius:12px; padding:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.18); z-index:999;
+  }
+  #selToolbar button{
+    padding:0; border:none; background:transparent;
+    border-radius:8px; cursor:pointer;
+    min-width:46px; min-height:46px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; line-height:1;
+    transition:background .15s;
+  }
+  #selToolbar button:hover{background:#ddf4ff}
+  #selToolbar button.danger{color:var(--danger)}
+  #selToolbar button.danger:hover{background:#ffebe9}
+  #selToolbar .sep{width:1px; background:var(--line); margin:6px 3px}
+
+  #attrToolbar{
+    position:fixed; display:none; gap:6px;
+    background:#fff; border:1px solid var(--line);
+    border-radius:12px; padding:8px;
+    box-shadow:0 8px 24px rgba(0,0,0,.18); z-index:1003;
+  }
+  #attrToolbar button{
+    padding:0; border:none; background:transparent;
+    border-radius:8px; cursor:pointer;
+    min-width:46px; min-height:46px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:22px; line-height:1;
+    transition:background .15s;
+  }
+  #attrToolbar button:hover{background:#ddf4ff}
+  #attrToolbar button.danger{color:var(--danger)}
+  #attrToolbar button.danger:hover{background:#ffebe9}
+  #attrToolbar .sep{width:1px; background:var(--line); margin:6px 3px}
+
+  .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:none;
+    align-items:center;justify-content:center;z-index:2000}
+  .modal-overlay.open{display:flex}
+  .modal{background:#fff;border-radius:12px;padding:20px;min-width:340px;max-width:90vw;
+    max-height:85vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+  .modal h3{margin:0 0 14px;font-size:15px}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  .model-view{font-family:ui-monospace,monospace;font-size:13px;line-height:1.8;
+    white-space:pre-wrap;padding:16px;background:#fff;border-radius:8px;
+    border:1px solid var(--line)}
+  .model-view u{text-decoration:underline;font-weight:600}
+  .model-view .fk{color:var(--accent);font-size:10px;margin-left:4px;font-weight:700}
+  .sql-view{font-family:ui-monospace,monospace;font-size:12px;line-height:1.6;
+    white-space:pre;padding:16px;background:#0d1117;color:#c9d1d9;border-radius:8px;
+    overflow:auto}
+  .issue{border-left:3px solid var(--line);padding:6px 10px;margin-bottom:6px;font-size:12px}
+  .issue.err{border-color:var(--danger);background:#fff0ef}
+  .issue.warn{border-color:var(--warn);background:#fff8c5}
+  .issue.ok{border-color:var(--ok);background:#dafbe1}
+  .logical-table{border:1px solid #d0d7de;border-radius:8px;padding:12px;margin-bottom:12px;background:#fff}
+  .logical-table h4{margin:0 0 8px;font-size:14px;display:flex;gap:8px;align-items:center}
+  .logical-table h4 input{border:1px solid #d0d7de;border-radius:4px;padding:4px 6px;font-size:14px;font-weight:700;flex:1}
+  .logical-table table{width:100%;border-collapse:collapse;font-size:12px}
+  .logical-table th,.logical-table td{border-bottom:1px solid #eaeef2;padding:4px 6px;text-align:left}
+  .logical-table th{color:#57606a;font-weight:600}
+  .logical-table td input[type=text]{border:1px solid #d0d7de;border-radius:4px;padding:2px 4px;width:100%;font-size:12px}
+  .logical-table td input[type=checkbox]{margin:0}
+  .print-preview{position:fixed;inset:0;background:#525659;display:none;z-index:3000;flex-direction:column}
+  .print-preview.open{display:flex}
+  .print-preview-header{display:flex;gap:8px;padding:8px 12px;background:#fff;border-bottom:1px solid #d0d7de;flex-wrap:wrap;align-items:center}
+  .print-preview-body{flex:1;overflow:auto;padding:20px;display:flex;justify-content:center;align-items:flex-start}
+  .print-preview-page{background:#fff;box-shadow:0 4px 20px rgba(0,0,0,.3);position:relative}
+  .print-preview-page svg{display:block;width:100%;height:100%}
+  @media print {
+    body * { visibility: hidden; }
+    #printContainer, #printContainer * { visibility: visible; }
+    #printContainer { position: absolute; left: 0; top: 0; width: 100%; }
+    @page { margin: 10mm; }
+  }
+  #printContainer { display: none; }
+  @media(max-width:820px){main{flex-direction:column}
+    aside{width:100%;height:38vh;border-right:0;border-bottom:1px solid var(--line)}}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>ERD <span>Studio</span></h1>
+  <button id="btnNew" class="danger" title="Nuovo progetto">Nuovo</button>
+  <button id="btnSave" title="Salva (Ctrl+S)">Salva</button>
+  <button id="btnLoad" title="Apri JSON">Apri</button>
+  <button id="btnUndo" title="Annulla (Ctrl+Z)">↶</button>
+  <button id="btnRedo" title="Ripristina (Ctrl+Y)">↷</button>
+  <button id="btnExportJSON">Esporta JSON</button>
+  <button id="btnExportPNG">Esporta PNG</button>
+  <button id="btnExportSVG">Esporta SVG</button>
+  <button id="btnPrint">Stampa/PDF ▾</button>
+  <button id="btnModel" class="primary">Modello Logico</button>
+  <button id="btnSQL" class="primary">SQL</button>
+  <button id="btnValidate">Validazione</button>
+  <input id="fileInput" type="file" accept=".json" hidden>
+</header>
+
+<main>
+  <aside>
+    <h2>Strumenti</h2>
+    <div class="tool-group">
+      <button id="toolEntity"><span class="tool-icon">▭</span> Entità</button>
+      <button id="toolAssoc"><span class="tool-icon">◇</span> Associazione</button>
+    </div>
+    <h2>Azioni</h2>
+    <div class="tool-group">
+      <button id="toolSelect" class="active"><span class="tool-icon">↖</span> Seleziona</button>
+      <button id="toolDelete" class="danger"><span class="tool-icon">🗑</span> Elimina (Del)</button>
+    </div>
+    <p style="font-size:11px;color:var(--muted);line-height:1.5;margin-top:16px">
+      <b>Modifica diretta:</b><br>
+      • Click sul testo per modificarlo<br>
+      • Trascina il rettangolo per spostare l'entità<br>
+      • Trascina il rombo per spostare l'associazione<br>
+      • Trascina il pallino per spostare l'attributo<br>
+      • Click sul pallino = tendina attributo<br>
+      • Click sulla cardinalità = modifica rapida
+    </p>
+  </aside>
+
+  <section id="canvasWrap">
+    <svg id="svg" xmlns="http://www.w3.org/2000/svg"><g id="world"></g></svg>
+    <div id="hint">Seleziona uno strumento o trascina un elemento.</div>
+  </section>
+</main>
+
+<div class="modal-overlay" id="modalOverlay"><div class="modal" id="modalContent"></div></div>
+
+<div class="print-preview" id="printPreview">
+  <div class="print-preview-header">
+    <strong>Anteprima di stampa</strong>
+    <label>Formato
+      <select id="ppFormat"><option value="A4">A4</option><option value="A3">A3</option></select>
+    </label>
+    <label>Orientamento
+      <select id="ppOrientation"><option value="portrait">Verticale</option><option value="landscape">Orizzontale</option></select>
+    </label>
+    <label>Scala
+      <select id="ppScale"><option value="fit">Adatta alla pagina</option><option value="1">100%</option><option value="0.75">75%</option><option value="0.5">50%</option></select>
+    </label>
+    <button id="ppPrint">Stampa</button>
+    <button id="ppClose">Chiudi</button>
+  </div>
+  <div class="print-preview-body" id="ppBody"></div>
+</div>
+
+<input id="inlineEditor" type="text" autocomplete="off" spellcheck="false">
+<div id="cardPopover"></div>
+<div id="ctxMenu"></div>
+<div id="selToolbar"></div>
+<div id="attrToolbar"></div>
+<div id="printContainer"></div>
+
+<script>
+/* ============================================================
+   STATO E UTILITÀ
+   ============================================================ */
+const state = {
+  entities: [], associations: [], nextId: 1,
+  selection: null, mode: 'select', view: { x: 40, y: 40, k: 1 },
+  pendingAssocFrom: null,
+  logicalModel: null
+};
+const STORAGE_KEY = 'erd-studio-pro-v3';
+
+const $ = s => document.querySelector(s);
+const svg = $('#svg'), world = $('#world'), hint = $('#hint'), fileInput = $('#fileInput');
+const inlineEditor = $('#inlineEditor');
+const cardPopover = $('#cardPopover');
+const ctxMenu = $('#ctxMenu');
+const selToolbar = $('#selToolbar');
+const attrToolbar = $('#attrToolbar');
+const printPreview = $('#printPreview');
+const ppBody = $('#ppBody');
+const printContainer = $('#printContainer');
+
+function uid(p){ return p + (state.nextId++); }
+function getEntity(id){ return state.entities.find(e => e.id === id); }
+function getAssoc(id){ return state.associations.find(a => a.id === id); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function num(v, def=0){ return Number.isFinite(v) ? v : def; }
+
+function entitySize(e){
+  const name = String(e.name || '');
+  const w = Math.max(120, (name.length * 9) + 40);
+  return { w, h: 44 };
+}
+function entityCenter(e){ const {w,h}=entitySize(e); return {x:e.x+w/2,y:e.y+h/2}; }
+
+function attrAbs(e, a){
+  const {w,h} = entitySize(e);
+  return {
+    x: e.x + w/2 + num(a.dx, 0),
+    y: e.y + h/2 + num(a.dy, 60)
+  };
+}
+
+function assocCenter(a){
+  if(Number.isFinite(a.x) && Number.isFinite(a.y)) return { x: a.x, y: a.y };
+  const from = getEntity(a.from), to = getEntity(a.to);
+  if(!from || !to) return { x: 0, y: 0 };
+  const c1 = entityCenter(from), c2 = entityCenter(to);
+  return { x: (c1.x + c2.x)/2, y: (c1.y + c2.y)/2 };
+}
+
+function assocAttrAbs(a, at){
+  const c = assocCenter(a);
+  return { x: c.x + num(at.dx, 0), y: c.y + num(at.dy, 60) };
+}
+
+function svgRect(){ return svg.getBoundingClientRect(); }
+function toWorld(ev){
+  const r = svgRect();
+  return { x:(ev.clientX-r.left-state.view.x)/state.view.k,
+           y:(ev.clientY-r.top-state.view.y)/state.view.k };
+}
+function worldToScreen(wx, wy){
+  const r = svgRect();
+  return { x: r.left + state.view.x + wx * state.view.k,
+           y: r.top  + state.view.y + wy * state.view.k };
+}
+
+/* ============================================================
+   GEOMETRIA
+   ============================================================ */
+function rectBoundaryPoint(cx, cy, w, h, tx, ty){
+  let dx = tx - cx, dy = ty - cy;
+  if(dx === 0 && dy === 0) return { x: cx, y: cy - h/2 };
+  const tX = dx === 0 ? Infinity : (w/2) / Math.abs(dx);
+  const tY = dy === 0 ? Infinity : (h/2) / Math.abs(dy);
+  const t = Math.min(tX, tY);
+  return { x: cx + dx*t, y: cy + dy*t };
+}
+
+function diamondBoundaryPoint(cx, cy, halfW, halfH, tx, ty){
+  let dx = tx - cx, dy = ty - cy;
+  if(dx === 0 && dy === 0) return { x: cx + halfW, y: cy };
+  const t = 1 / ((Math.abs(dx)/halfW) + (Math.abs(dy)/halfH));
+  return { x: cx + dx*t, y: cy + dy*t };
+}
+
+function assocGeom(a){
+  const from = getEntity(a.from), to = getEntity(a.to);
+  if(!from || !to) return null;
+  const c = assocCenter(a);
+  const halfW = Math.max(36, (String(a.name || '').length * 6)/2 + 22);
+  const halfH = 24;
+  return { from, to, c, halfW, halfH };
+}
+
+function cardPoint(start, end, center){
+  const dx = end.x - start.x, dy = end.y - start.y;
+  const len = Math.hypot(dx, dy) || 1;
+  let nx = -dy/len, ny = dx/len;
+  const ox = start.x - center.x, oy = start.y - center.y;
+  if(nx*ox + ny*oy < 0){ nx = -nx; ny = -ny; }
+  const t = 0.25;
+  return {
+    x: start.x + dx*t + nx*12,
+    y: start.y + dy*t + ny*12
+  };
+}
+
+/* ============================================================
+   POSIZIONAMENTO TENDINE (con controllo bordi schermo)
+   ============================================================ */
+function positionToolbar(toolbar, anchorX, anchorY, preferAbove){
+  toolbar.style.display = 'flex';
+  toolbar.style.visibility = 'hidden';
+
+  const tw = toolbar.offsetWidth;
+  const th = toolbar.offsetHeight;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const margin = 8;
+
+  let left = anchorX - tw/2;
+  let top  = preferAbove ? anchorY - th - 10 : anchorY + 10;
+
+  if(left < margin) left = margin;
+  if(left + tw > vw - margin) left = vw - tw - margin;
+
+  if(top < margin){
+    top = anchorY + 10;
+    if(top + th > vh - margin) top = vh - th - margin;
+  }
+  if(top + th > vh - margin){
+    top = anchorY - th - 10;
+    if(top < margin) top = margin;
+  }
+
+  toolbar.style.left = left + 'px';
+  toolbar.style.top  = top + 'px';
+  toolbar.style.visibility = '';
+}
+
+function positionAttrToolbar(anchorX, anchorY){
+  attrToolbar.style.display = 'flex';
+  attrToolbar.style.visibility = 'hidden';
+
+  const tw = attrToolbar.offsetWidth;
+  const th = attrToolbar.offsetHeight;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+  const margin = 8;
+
+  // Preferisci a destra del pallino
+  let left = anchorX + 18;
+  let top  = anchorY - th/2;
+
+  // Se esce a destra, metti a sinistra
+  if(left + tw > vw - margin){
+    left = anchorX - tw - 18;
+  }
+  // Se esce a sinistra, metti sotto/centrato
+  if(left < margin){
+    left = Math.max(margin, Math.min(vw - tw - margin, anchorX - tw/2));
+    top = anchorY + 18;
+  }
+
+  if(top < margin) top = margin;
+  if(top + th > vh - margin) top = vh - th - margin;
+
+  attrToolbar.style.left = left + 'px';
+  attrToolbar.style.top  = top + 'px';
+  attrToolbar.style.visibility = '';
+}
+
+/* ============================================================
+   STORICO
+   ============================================================ */
+const history = {
+  stack: [], index: -1,
+  snapshot(){
+    return JSON.stringify({
+      entities: state.entities,
+      associations: state.associations,
+      nextId: state.nextId,
+      logicalModel: state.logicalModel
+    });
+  },
+  push(){
+    const s = this.snapshot();
+    if(this.stack[this.index] === s) return;
+    this.stack = this.stack.slice(0, this.index + 1);
+    this.stack.push(s);
+    if(this.stack.length > 200){ this.stack.shift(); } else { this.index++; }
+    this.updateButtons();
+  },
+  init(){
+    this.stack = [this.snapshot()];
+    this.index = 0;
+    this.updateButtons();
+  },
+  undo(){
+    if(this.index <= 0) return false;
+    this.index--;
+    this.apply(this.stack[this.index]);
+    this.updateButtons();
+    return true;
+  },
+  redo(){
+    if(this.index >= this.stack.length - 1) return false;
+    this.index++;
+    this.apply(this.stack[this.index]);
+    this.updateButtons();
+    return true;
+  },
+  apply(snap){
+    const d = JSON.parse(snap);
+    state.entities = d.entities;
+    state.associations = d.associations;
+    state.nextId = d.nextId;
+    state.logicalModel = d.logicalModel || null;
+    state.selection = null;
+    closeAllFloating();
+    renderAll(); persist();
+  },
+  updateButtons(){
+    const u = $('#btnUndo'), r = $('#btnRedo');
+    if(u) u.disabled = this.index <= 0;
+    if(r) r.disabled = this.index >= this.stack.length - 1;
+  }
+};
+
+let clipboard = null;
+
+/* ============================================================
+   PERSISTENZA
+   ============================================================ */
+function normalizeAssociations(){
+  for(const a of state.associations){
+    if(!Number.isFinite(a.x) || !Number.isFinite(a.y)){
+      const from = getEntity(a.from), to = getEntity(a.to);
+      if(from && to){
+        const c1 = entityCenter(from), c2 = entityCenter(to);
+        a.x = (c1.x + c2.x)/2;
+        a.y = (c1.y + c2.y)/2;
+      }else{
+        a.x = 400; a.y = 300;
+      }
+    }
+    if(!Array.isArray(a.attrs)) a.attrs = [];
+  }
+}
+
+function persist(){
+  try{
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      entities: state.entities,
+      associations: state.associations,
+      nextId: state.nextId,
+      view: state.view,
+      logicalModel: state.logicalModel
+    }));
+  }catch(_){}
+}
+function loadLocal(){
+  try{
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if(!raw) return null;
+    const d = JSON.parse(raw);
+    if(!Array.isArray(d.entities) || !Array.isArray(d.associations)) return null;
+    return d;
+  }catch(_){ return null; }
+}
+
+/* ============================================================
+   RENDER
+   ============================================================ */
+function applyView(){
+  world.setAttribute('transform',
+    `translate(${state.view.x},${state.view.y}) scale(${state.view.k})`);
+}
+
+function isSelected(type, id, attrId){
+  const s = state.selection;
+  if(!s) return false;
+  if(s.type !== type) return false;
+  if(s.id !== id) return false;
+  if(attrId !== undefined) return s.attrId === attrId;
+  return true;
+}
+
+function renderEntity(e){
+  const {w,h} = entitySize(e);
+  const cx = e.x + w/2, cy = e.y + h/2;
+  const selEnt = isSelected('entity', e.id);
+
+  let attrs = '';
+  (e.attrs || []).forEach(a => {
+    const {x:ax, y:ay} = attrAbs(e, a);
+    const start = rectBoundaryPoint(cx, cy, w, h, ax, ay);
+    const selectedAttr = isSelected('entityAttr', e.id, a.id);
+
+    attrs += `<line x1="${start.x}" y1="${start.y}" x2="${ax}" y2="${ay}"
+      stroke="#1f2328" stroke-width="1.5" pointer-events="none"/>`;
+
+    const r = 5;
+    const fill = a.ident ? '#1f2328' : '#ffffff';
+
+    const relX = ax - cx, relY = ay - cy;
+    let anchor = 'start', tx = ax + 9, ty = ay + 4;
+    if(Math.abs(relX) > Math.abs(relY)){
+      if(relX >= 0){ anchor = 'start'; tx = ax + 9; }
+      else { anchor = 'end'; tx = ax - 9; }
+      ty = ay + 4;
+    }else{
+      anchor = 'middle';
+      tx = ax;
+      ty = relY >= 0 ? ay + 18 : ay - 8;
+    }
+
+    attrs += `<g class="attr-item">
+      <circle cx="${ax}" cy="${ay}" r="${r}" fill="${fill}" stroke="#1f2328"
+        stroke-width="1.5" class="attr-dot${selectedAttr?' selected-attr':''}"
+        data-type="attr-dot" data-owner-type="entity" data-owner-id="${e.id}" data-attr-id="${a.id}"/>
+      <text x="${tx}" y="${ty}" text-anchor="${anchor}" fill="#1f2328" font-size="12"
+        font-family="system-ui,sans-serif" class="editable-text"
+        data-type="attr-label" data-owner-type="entity" data-owner-id="${e.id}" data-attr-id="${a.id}">${esc(a.name)}</text>
+    </g>`;
+  });
+
+  const body = `<g class="entity-box">
+    <rect x="${e.x}" y="${e.y}" width="${w}" height="${h}" rx="0" fill="#fff"
+      stroke="${selEnt?'#0969da':'#1f2328'}" stroke-width="${selEnt?2.5:1.5}"
+      class="entity-body" data-type="entity-body" data-id="${e.id}"/>
+    <text x="${cx}" y="${cy+5}" text-anchor="middle" fill="#1f2328"
+      font-size="14" font-weight="700" font-family="system-ui,sans-serif"
+      class="editable-text" data-type="entity-label" data-id="${e.id}">${esc(e.name)}</text>
+  </g>`;
+
+  return attrs + body;
+}
+
+function renderAssoc(a){
+  const g = assocGeom(a);
+  if(!g) return '';
+  const { from, to, c, halfW, halfH } = g;
+  const s1 = entitySize(from), s2 = entitySize(to);
+  const c1 = entityCenter(from), c2 = entityCenter(to);
+  const selAssoc = isSelected('assoc', a.id);
+
+  const start1 = rectBoundaryPoint(c1.x, c1.y, s1.w, s1.h, c.x, c.y);
+  const end1   = diamondBoundaryPoint(c.x, c.y, halfW, halfH, c1.x, c1.y);
+  const start2 = rectBoundaryPoint(c2.x, c2.y, s2.w, s2.h, c.x, c.y);
+  const end2   = diamondBoundaryPoint(c.x, c.y, halfW, halfH, c2.x, c2.y);
+
+  const p1 = cardPoint(start1, end1, c1);
+  const p2 = cardPoint(start2, end2, c2);
+
+  let attrs = '';
+  (a.attrs || []).forEach(at => {
+    const {x:ax, y:ay} = assocAttrAbs(a, at);
+    const start = diamondBoundaryPoint(c.x, c.y, halfW, halfH, ax, ay);
+    const selectedAttr = isSelected('assocAttr', a.id, at.id);
+
+    attrs += `<line x1="${start.x}" y1="${start.y}" x2="${ax}" y2="${ay}"
+      stroke="#1f2328" stroke-width="1.5" pointer-events="none"/>`;
+
+    const r = 5;
+    const fill = at.ident ? '#1f2328' : '#ffffff';
+
+    const relX = ax - c.x, relY = ay - c.y;
+    let anchor = 'start', tx = ax + 9, ty = ay + 4;
+    if(Math.abs(relX) > Math.abs(relY)){
+      if(relX >= 0){ anchor = 'start'; tx = ax + 9; }
+      else { anchor = 'end'; tx = ax - 9; }
+      ty = ay + 4;
+    }else{
+      anchor = 'middle';
+      tx = ax;
+      ty = relY >= 0 ? ay + 18 : ay - 8;
+    }
+
+    attrs += `<g class="attr-item">
+      <circle cx="${ax}" cy="${ay}" r="${r}" fill="${fill}" stroke="#1f2328"
+        stroke-width="1.5" class="attr-dot${selectedAttr?' selected-attr':''}"
+        data-type="attr-dot" data-owner-type="assoc" data-owner-id="${a.id}" data-attr-id="${at.id}"/>
+      <text x="${tx}" y="${ty}" text-anchor="${anchor}" fill="#1f2328" font-size="12"
+        font-family="system-ui,sans-serif" class="editable-text"
+        data-type="attr-label" data-owner-type="assoc" data-owner-id="${a.id}" data-attr-id="${at.id}">${esc(at.name)}</text>
+    </g>`;
+  });
+
+  return `<g class="assoc-group">
+    <line x1="${start1.x}" y1="${start1.y}" x2="${end1.x}" y2="${end1.y}"
+      stroke="#1f2328" stroke-width="1.5" pointer-events="none"/>
+    <line x1="${start2.x}" y1="${start2.y}" x2="${end2.x}" y2="${end2.y}"
+      stroke="#1f2328" stroke-width="1.5" pointer-events="none"/>
+
+    <polygon points="${c.x},${c.y-halfH} ${c.x+halfW},${c.y} ${c.x},${c.y+halfH} ${c.x-halfW},${c.y}"
+      fill="#fff" stroke="${selAssoc?'#0969da':'#1f2328'}" stroke-width="${selAssoc?2.5:1.5}"
+      class="assoc-body" data-type="assoc-body" data-id="${a.id}"/>
+    <text x="${c.x}" y="${c.y+4}" text-anchor="middle" fill="#1f2328"
+      font-size="11" font-weight="600" font-family="system-ui,sans-serif"
+      class="editable-text" data-type="assoc-label" data-id="${a.id}">${esc(a.name)}</text>
+
+    <text x="${p1.x}" y="${p1.y+4}" text-anchor="middle" fill="#0969da" font-size="11"
+      font-family="ui-monospace,monospace" class="card-text" data-type="card"
+      data-aid="${a.id}" data-side="from">(${esc(a.fromCard)})</text>
+    <text x="${p2.x}" y="${p2.y+4}" text-anchor="middle" fill="#0969da" font-size="11"
+      font-family="ui-monospace,monospace" class="card-text" data-type="card"
+      data-aid="${a.id}" data-side="to">(${esc(a.toCard)})</text>
+    ${attrs}
+  </g>`;
+}
+
+function renderCanvas(){
+  const aSvg = state.associations.map(renderAssoc).join('');
+  const eSvg = state.entities.map(renderEntity).join('');
+  world.innerHTML = aSvg + eSvg;
+}
+
+function renderAll(){
+  renderCanvas();
+  applyView();
+  updateHint();
+  updateSelToolbar();
+  updateAttrToolbar();
+}
+
+function updateHint(){
+  if(state.mode === 'assoc'){
+    hint.classList.add('active');
+    hint.textContent = state.pendingAssocFrom
+      ? 'Clicca l’entità di destinazione (Esc annulla)'
+      : 'Clicca l’entità di partenza';
+  }else if(state.mode === 'entity'){
+    hint.classList.add('active');
+    hint.textContent = 'Clicca nell’area di lavoro per creare un’entità';
+  }else{
+    hint.classList.remove('active');
+    hint.textContent = 'Click sul testo per modificare · Trascina il pallino per spostare l’attributo · Del elimina';
+  }
+}
+
+/* ============================================================
+   TENDINE CONTESTUALI
+   ============================================================ */
+function updateSelToolbar(){
+  const s = state.selection;
+  if(!s || (s.type !== 'entity' && s.type !== 'assoc')){
+    selToolbar.style.display = 'none';
+    return;
+  }
+
+  if(s.type === 'entity'){
+    const e = getEntity(s.id);
+    if(!e){ selToolbar.style.display='none'; return; }
+    const {w} = entitySize(e);
+    selToolbar.innerHTML = `
+      <button data-act="addAttr" title="+○ Aggiungi attributo normale">+○</button>
+      <button data-act="addIdAttr" title="+● Aggiungi attributo identificatore">+●</button>
+      <button data-act="addAssoc" title="+◇ Crea associazione">+◇</button>
+      <span class="sep"></span>
+      <button data-act="dup" title="⧉ Duplica entità (Ctrl+D)">⧉</button>
+      <button data-act="del" class="danger" title="🗑 Elimina entità (Del)">🗑</button>
+    `;
+    const p = worldToScreen(e.x + w/2, e.y);
+    positionToolbar(selToolbar, p.x, p.y, true);
+  }else if(s.type === 'assoc'){
+    const a = getAssoc(s.id);
+    if(!a){ selToolbar.style.display='none'; return; }
+    const g = assocGeom(a);
+    if(!g){ selToolbar.style.display='none'; return; }
+    selToolbar.innerHTML = `
+      <button data-act="addAttr" title="+○ Aggiungi attributo">+○</button>
+      <button data-act="dup" title="⧉ Duplica associazione">⧉</button>
+      <span class="sep"></span>
+      <button data-act="del" class="danger" title="🗑 Elimina associazione">🗑</button>
+    `;
+    const p = worldToScreen(g.c.x, g.c.y);
+    positionToolbar(selToolbar, p.x, p.y - g.halfH * state.view.k, true);
+  }
+}
+
+function updateAttrToolbar(){
+  const s = state.selection;
+  if(!s || (s.type !== 'entityAttr' && s.type !== 'assocAttr')){
+    attrToolbar.style.display = 'none';
+    return;
+  }
+
+  let anchorX, anchorY;
+  let isIdent = false;
+  const isEntityAttr = s.type === 'entityAttr';
+
+  if(isEntityAttr){
+    const e = getEntity(s.id);
+    const a = e?.attrs?.find(x => x.id === s.attrId);
+    if(!e || !a){ attrToolbar.style.display='none'; return; }
+    const p = attrAbs(e, a);
+    const sp = worldToScreen(p.x, p.y);
+    anchorX = sp.x; anchorY = sp.y;
+    isIdent = !!a.ident;
+  }else{
+    const a = getAssoc(s.id);
+    const at = a?.attrs?.find(x => x.id === s.attrId);
+    if(!a || !at){ attrToolbar.style.display='none'; return; }
+    const p = assocAttrAbs(a, at);
+    const sp = worldToScreen(p.x, p.y);
+    anchorX = sp.x; anchorY = sp.y;
+    isIdent = !!at.ident;
+  }
+
+  attrToolbar.innerHTML = `
+    <button data-act="rename" title="✏️ Rinomina attributo">✏️</button>
+    ${isEntityAttr ? `
+      <button data-act="toggleIdent" title="${isIdent ? '○ Rendi attributo normale' : '● Rendi attributo identificatore'}">${isIdent ? '○' : '●'}</button>
+    ` : ''}
+    <button data-act="dup" title="⧉ Duplica attributo">⧉</button>
+    <span class="sep"></span>
+    <button data-act="del" class="danger" title="🗑 Elimina attributo">🗑</button>
+  `;
+  positionAttrToolbar(anchorX, anchorY);
+}
+
+selToolbar.addEventListener('click', ev => {
+  const btn = ev.target.closest('button');
+  if(!btn || !state.selection) return;
+  const act = btn.dataset.act;
+  const s = state.selection;
+
+  if(act === 'del'){ deleteSelection(); return; }
+  if(act === 'dup'){ duplicateSelection(); return; }
+
+  if(s.type === 'entity'){
+    const e = getEntity(s.id);
+    if(!e) return;
+    if(act === 'addAttr'){ addAttrToEntity(e, false); }
+    else if(act === 'addIdAttr'){ addAttrToEntity(e, true); }
+    else if(act === 'addAssoc'){
+      setMode('assoc');
+      state.pendingAssocFrom = e.id;
+      updateHint();
+    }
+  }else if(s.type === 'assoc'){
+    const a = getAssoc(s.id);
+    if(!a) return;
+    if(act === 'addAttr'){ addAttrToAssoc(a); }
+  }
+});
+
+attrToolbar.addEventListener('click', ev => {
+  const btn = ev.target.closest('button');
+  if(!btn || !state.selection) return;
+  const act = btn.dataset.act;
+  const s = state.selection;
+
+  if(act === 'del'){ deleteSelection(); return; }
+  if(act === 'dup'){ duplicateAttr(); return; }
+  if(act === 'rename'){
+    if(s.type === 'entityAttr'){
+      const e = getEntity(s.id);
+      const a = e?.attrs?.find(x => x.id === s.attrId);
+      if(e && a) startAttrEdit(e, a);
+    }else{
+      const a = getAssoc(s.id);
+      const at = a?.attrs?.find(x => x.id === s.attrId);
+      if(a && at) startAssocAttrEdit(a, at);
+    }
+  }
+  if(act === 'toggleIdent'){
+    if(s.type === 'entityAttr'){
+      const e = getEntity(s.id);
+      const a = e?.attrs?.find(x => x.id === s.attrId);
+      if(e && a){
+        pushEdit();
+        a.ident = !a.ident;
+        renderAll(); persist();
+      }
+    }
+  }
+});
+
+/* ============================================================
+   MODALITÀ
+   ============================================================ */
+function setMode(m){
+  state.mode = m;
+  document.querySelectorAll('aside button').forEach(b => b.classList.remove('active'));
+  const map = { select:'#toolSelect', assoc:'#toolAssoc', entity:'#toolEntity' };
+  if(map[m]) $(map[m]).classList.add('active');
+  updateHint();
+}
+
+/* ============================================================
+   INLINE EDITING
+   ============================================================ */
+let editingCtx = null;
+let cancelBlur = false;
+
+function startInlineEdit(opts){
+  if(inlineEditor.style.display === 'block') commitInline();
+
+  editingCtx = opts;
+  inlineEditor.style.left = opts.screenX + 'px';
+  inlineEditor.style.top  = opts.screenY + 'px';
+  inlineEditor.style.width = opts.width + 'px';
+  inlineEditor.style.height = opts.height + 'px';
+  inlineEditor.style.fontSize = opts.fontSize + 'px';
+  inlineEditor.style.textAlign = opts.textAlign || 'center';
+  inlineEditor.value = opts.value;
+  inlineEditor.style.display = 'block';
+  inlineEditor.focus();
+  inlineEditor.select();
+}
+
+function startLabelEdit(el, value, onSave){
+  if(!el) return;
+  const r = el.getBoundingClientRect();
+  const fs = parseFloat(el.getAttribute('font-size')) || 12;
+  const anchor = el.getAttribute('text-anchor');
+  const align = anchor === 'end' ? 'right' : (anchor === 'middle' ? 'center' : 'left');
+
+  startInlineEdit({
+    screenX: r.left - 4,
+    screenY: r.top - 2,
+    width: Math.max(70, r.width + 24),
+    height: Math.max(20, r.height + 8),
+    fontSize: fs * state.view.k,
+    textAlign: align,
+    value: value,
+    onSave: onSave
+  });
+}
+
+inlineEditor.addEventListener('keydown', ev => {
+  if(ev.key === 'Enter'){ ev.preventDefault(); commitInline(); }
+  else if(ev.key === 'Escape'){ ev.preventDefault(); cancelBlur=true; inlineEditor.blur(); cancelInline(); }
+  ev.stopPropagation();
+});
+inlineEditor.addEventListener('blur', () => {
+  if(cancelBlur){ cancelBlur=false; return; }
+  if(inlineEditor.style.display !== 'none') commitInline();
+});
+
+function commitInline(){
+  if(!editingCtx){ inlineEditor.style.display='none'; return; }
+  const val = inlineEditor.value.trim();
+  const ctx = editingCtx;
+  editingCtx = null;
+  inlineEditor.style.display = 'none';
+  if(val && val !== ctx.value){
+    ctx.onSave(val);
+  }
+}
+
+function cancelInline(){
+  editingCtx = null;
+  inlineEditor.style.display = 'none';
+}
+
+function startEntityEdit(e){
+  const el = world.querySelector(`[data-type="entity-label"][data-id="${e.id}"]`);
+  if(el) startLabelEdit(el, e.name, v => { pushEdit(); e.name = v; renderAll(); persist(); });
+}
+
+function startAttrEdit(e, a){
+  const el = world.querySelector(`[data-type="attr-label"][data-owner-type="entity"][data-owner-id="${e.id}"][data-attr-id="${a.id}"]`);
+  if(el) startLabelEdit(el, a.name, v => { pushEdit(); a.name = v; renderAll(); persist(); });
+}
+
+function startAssocAttrEdit(a, at){
+  const el = world.querySelector(`[data-type="attr-label"][data-owner-type="assoc"][data-owner-id="${a.id}"][data-attr-id="${at.id}"]`);
+  if(el) startLabelEdit(el, at.name, v => { pushEdit(); at.name = v; renderAll(); persist(); });
+}
+
+function startAssocEdit(a){
+  const el = world.querySelector(`[data-type="assoc-label"][data-id="${a.id}"]`);
+  if(el) startLabelEdit(el, a.name, v => { pushEdit(); a.name = v; renderAll(); persist(); });
+}
+
+/* ============================================================
+   CARDINALITY POPOVER
+   ============================================================ */
+function openCardPopover(cardEl, a, side){
+  const r = cardEl.getBoundingClientRect();
+  const cur = side === 'from' ? a.fromCard : a.toCard;
+  cardPopover.innerHTML = `
+    <button data-val="0..1">(0..1)</button>
+    <button data-val="1..1">(1..1)</button>
+    <button data-val="0..N">(0..N)</button>
+    <button data-val="1..N">(1..N)</button>
+    <input type="text" placeholder="es. 2..5" value="${esc(cur)}">
+  `;
+  cardPopover.style.left = (r.left + r.width/2 - 60) + 'px';
+  cardPopover.style.top  = (r.bottom + 4) + 'px';
+  cardPopover.style.display = 'block';
+
+  cardPopover.querySelectorAll('button').forEach(b => {
+    b.addEventListener('click', () => {
+      pushEdit();
+      if(side==='from') a.fromCard = b.dataset.val; else a.toCard = b.dataset.val;
+      closeAllFloating(); renderAll(); persist();
+    });
+  });
+
+  const inp = cardPopover.querySelector('input');
+  inp.addEventListener('keydown', ev => {
+    if(ev.key === 'Enter'){
+      const v = inp.value.trim();
+      if(/^\d+\.\.(\d+|[NnMm])$/i.test(v) || /^[NnMm]$/.test(v)){
+        pushEdit();
+        if(side==='from') a.fromCard = v; else a.toCard = v;
+        closeAllFloating(); renderAll(); persist();
+      }else{
+        inp.style.borderColor = '#cf222e';
+      }
+    }
+  });
+  inp.focus(); inp.select();
+}
+
+/* ============================================================
+   CONTEXT MENU
+   ============================================================ */
+function openContextMenu(x, y, items){
+  ctxMenu.innerHTML = items.map(it => {
+    if(it.type === 'sep') return '<div class="sep"></div>';
+    return `<button data-act="${it.act}" class="${it.cls||''}">${it.label}</button>`;
+  }).join('');
+  ctxMenu.style.left = x + 'px';
+  ctxMenu.style.top  = y + 'px';
+  ctxMenu.style.display = 'block';
+
+  ctxMenu.querySelectorAll('button').forEach((btn, idx) => {
+    btn.addEventListener('click', () => {
+      const item = items.filter(i => i.type !== 'sep')[idx];
+      if(item && item.onClick) item.onClick();
+      closeAllFloating();
+    });
+  });
+}
+
+function openAttrContextMenu(ev, ownerType, ownerId, attrId){
+  ev.preventDefault();
+  const isEntity = ownerType === 'entity';
+  let owner, attr;
+  if(isEntity){
+    owner = getEntity(ownerId);
+    attr = owner?.attrs?.find(x => x.id === attrId);
+  }else{
+    owner = getAssoc(ownerId);
+    attr = owner?.attrs?.find(x => x.id === attrId);
+  }
+  if(!owner || !attr) return;
+
+  openContextMenu(ev.clientX, ev.clientY, [
+    { label:'✏️ Rinomina', onClick:() => {
+        if(isEntity) startAttrEdit(owner, attr);
+        else startAssocAttrEdit(owner, attr);
+      } },
+    ...(isEntity ? [
+      { label:'○ Attributo normale', onClick:() => { pushEdit(); attr.ident = false; renderAll(); persist(); } },
+      { label:'● Attributo identificatore', onClick:() => { pushEdit(); attr.ident = true; renderAll(); persist(); } }
+    ] : []),
+    { label:'⧉ Duplica', onClick:() => { duplicateAttrById(ownerType, ownerId, attrId); } },
+    { type:'sep' },
+    { label:'🗑 Elimina attributo', cls:'danger', onClick:() => {
+        pushEdit();
+        owner.attrs = owner.attrs.filter(x => x.id !== attrId);
+        if(state.selection && state.selection.attrId === attrId) state.selection = null;
+        renderAll(); persist();
+      } }
+  ]);
+}
+
+function closeAllFloating(){
+  cardPopover.style.display = 'none';
+  ctxMenu.style.display = 'none';
+}
+
+/* ============================================================
+   AZIONI
+   ============================================================ */
+function pushEdit(){ history.push(); }
+
+function deleteSelection(){
+  const s = state.selection;
+  if(!s) return;
+  pushEdit();
+
+  if(s.type === 'entity'){
+    state.entities = state.entities.filter(e => e.id !== s.id);
+    state.associations = state.associations.filter(a => a.from !== s.id && a.to !== s.id);
+  }else if(s.type === 'assoc'){
+    state.associations = state.associations.filter(a => a.id !== s.id);
+  }else if(s.type === 'entityAttr'){
+    const e = getEntity(s.id);
+    if(e) e.attrs = (e.attrs||[]).filter(x => x.id !== s.attrId);
+  }else if(s.type === 'assocAttr'){
+    const a = getAssoc(s.id);
+    if(a) a.attrs = (a.attrs||[]).filter(x => x.id !== s.attrId);
+  }
+  state.selection = null;
+  renderAll(); persist();
+}
+
+function duplicateSelection(){
+  const s = state.selection;
+  if(!s) return;
+  if(s.type === 'entity' || s.type === 'assoc'){
+    pushEdit();
+    if(s.type === 'entity'){
+      const e = getEntity(s.id);
+      if(!e) return;
+      const copy = JSON.parse(JSON.stringify(e));
+      copy.id = uid('e');
+      copy.x += 30; copy.y += 30;
+      copy.attrs = (copy.attrs||[]).map(a => ({...a, id: uid('at')}));
+      state.entities.push(copy);
+      state.selection = { type:'entity', id: copy.id };
+    }else{
+      const a = getAssoc(s.id);
+      if(!a) return;
+      const copy = JSON.parse(JSON.stringify(a));
+      copy.id = uid('a');
+      copy.x = (copy.x||0) + 30;
+      copy.y = (copy.y||0) + 30;
+      copy.attrs = (copy.attrs||[]).map(at => ({...at, id: uid('at')}));
+      state.associations.push(copy);
+      state.selection = { type:'assoc', id: copy.id };
+    }
+    renderAll(); persist();
+  }else if(s.type === 'entityAttr' || s.type === 'assocAttr'){
+    duplicateAttr();
+  }
+}
+
+function duplicateAttr(){
+  const s = state.selection;
+  if(!s || (s.type !== 'entityAttr' && s.type !== 'assocAttr')) return;
+  duplicateAttrById(s.type === 'entityAttr' ? 'entity' : 'assoc', s.id, s.attrId);
+}
+
+function duplicateAttrById(ownerType, ownerId, attrId){
+  pushEdit();
+  if(ownerType === 'entity'){
+    const e = getEntity(ownerId);
+    const a = e?.attrs?.find(x => x.id === attrId);
+    if(!e || !a) return;
+    const pos = findFreeAttrPos(e);
+    const copy = {...a, id: uid('at'), name: a.name + '_copy', dx: pos.dx, dy: pos.dy};
+    e.attrs.push(copy);
+    state.selection = { type:'entityAttr', id: e.id, attrId: copy.id };
+  }else{
+    const a = getAssoc(ownerId);
+    const at = a?.attrs?.find(x => x.id === attrId);
+    if(!a || !at) return;
+    const pos = findFreeAssocAttrPos(a);
+    const copy = {...at, id: uid('at'), name: at.name + '_copy', dx: pos.dx, dy: pos.dy};
+    a.attrs.push(copy);
+    state.selection = { type:'assocAttr', id: a.id, attrId: copy.id };
+  }
+  renderAll(); persist();
+}
+
+function findFreeAttrPos(e){
+  const {w,h} = entitySize(e);
+  const cx = e.x + w/2, cy = e.y + h/2;
+  const existing = (e.attrs || []).map(a => attrAbs(e, a));
+  const base = Math.max(w, h)/2 + 70;
+
+  for(let ring=0; ring<6; ring++){
+    const radius = base + ring*30;
+    for(let i=0; i<12; i++){
+      const ang = -Math.PI/2 + (i * Math.PI/6);
+      const ax = cx + Math.cos(ang) * radius;
+      const ay = cy + Math.sin(ang) * radius;
+
+      if(ax > cx - w/2 - 16 && ax < cx + w/2 + 16 &&
+         ay > cy - h/2 - 16 && ay < cy + h/2 + 16) continue;
+
+      if(existing.some(p => Math.hypot(p.x - ax, p.y - ay) < 45)) continue;
+
+      return { dx: Math.round(ax - cx), dy: Math.round(ay - cy) };
+    }
+  }
+  return { dx: 70, dy: 60 + ((e.attrs||[]).length * 26) };
+}
+
+function findFreeAssocAttrPos(a){
+  const g = assocGeom(a);
+  const c = g ? g.c : {x:0,y:0};
+  const existing = (a.attrs || []).map(at => assocAttrAbs(a, at));
+  const base = (g ? Math.max(g.halfW, g.halfH) : 40) + 50;
+
+  for(let ring=0; ring<6; ring++){
+    const radius = base + ring*30;
+    for(let i=0; i<12; i++){
+      const ang = -Math.PI/2 + (i * Math.PI/6);
+      const ax = c.x + Math.cos(ang) * radius;
+      const ay = c.y + Math.sin(ang) * radius;
+
+      if(existing.some(p => Math.hypot(p.x - ax, p.y - ay) < 45)) continue;
+
+      return { dx: Math.round(ax - c.x), dy: Math.round(ay - c.y) };
+    }
+  }
+  return { dx: 70, dy: 60 + ((a.attrs||[]).length * 26) };
+}
+
+function addAttrToEntity(e, ident){
+  if(!e) return;
+  pushEdit();
+  const pos = findFreeAttrPos(e);
+  e.attrs = e.attrs || [];
+  const a = {
+    id: uid('at'),
+    name: ident ? 'id' : 'nuovo',
+    type: ident ? 'INT' : 'VARCHAR(255)',
+    ident: !!ident,
+    dx: pos.dx,
+    dy: pos.dy
+  };
+  e.attrs.push(a);
+  state.selection = { type:'entityAttr', id:e.id, attrId:a.id };
+  renderAll(); persist();
+
+  attrToolbar.style.display = 'none';
+  const el = world.querySelector(`[data-type="attr-label"][data-owner-type="entity"][data-owner-id="${e.id}"][data-attr-id="${a.id}"]`);
+  if(el) startLabelEdit(el, a.name, v => { pushEdit(); a.name = v; renderAll(); persist(); });
+}
+
+function addAttrToAssoc(a){
+  if(!a) return;
+  pushEdit();
+  const pos = findFreeAssocAttrPos(a);
+  a.attrs = a.attrs || [];
+  const at = {
+    id: uid('at'),
+    name: 'nuovo',
+    type: 'VARCHAR(255)',
+    ident: false,
+    dx: pos.dx,
+    dy: pos.dy
+  };
+  a.attrs.push(at);
+  state.selection = { type:'assocAttr', id:a.id, attrId:at.id };
+  renderAll(); persist();
+
+  attrToolbar.style.display = 'none';
+  const el = world.querySelector(`[data-type="attr-label"][data-owner-type="assoc"][data-owner-id="${a.id}"][data-attr-id="${at.id}"]`);
+  if(el) startLabelEdit(el, at.name, v => { pushEdit(); at.name = v; renderAll(); persist(); });
+}
+
+function createEntityAt(wx, wy){
+  pushEdit();
+  const e = {
+    id: uid('e'),
+    name: 'ENTITA',
+    x: Math.round(wx - 60),
+    y: Math.round(wy - 22),
+    attrs: []
+  };
+  state.entities.push(e);
+  state.selection = { type:'entity', id:e.id };
+  setMode('select');
+  renderAll(); persist();
+
+  const el = world.querySelector(`[data-type="entity-label"][data-id="${e.id}"]`);
+  if(el) startLabelEdit(el, e.name, v => { pushEdit(); e.name = v; renderAll(); persist(); });
+}
+
+function createAssoc(fromId, toId){
+  pushEdit();
+  const from = getEntity(fromId), to = getEntity(toId);
+  let cx = 400, cy = 300;
+  if(from && to){
+    const c1 = entityCenter(from), c2 = entityCenter(to);
+    cx = (c1.x + c2.x)/2;
+    cy = (c1.y + c2.y)/2;
+  }
+  const a = {
+    id: uid('a'),
+    from: fromId,
+    to: toId,
+    name: 'ASSOCIAZIONE',
+    fromCard: '0..N',
+    toCard: '0..1',
+    x: cx,
+    y: cy,
+    attrs: []
+  };
+  state.associations.push(a);
+  state.mode = 'select';
+  state.pendingAssocFrom = null;
+  state.selection = { type:'assoc', id:a.id };
+  setMode('select');
+  renderAll(); persist();
+
+  const el = world.querySelector(`[data-type="assoc-label"][data-id="${a.id}"]`);
+  if(el) startLabelEdit(el, a.name, v => { pushEdit(); a.name = v; renderAll(); persist(); });
+}
+
+/* ============================================================
+   INPUT POINTER
+   ============================================================ */
+let drag = null;
+let pan = null;
+const DRAG_THRESHOLD = 4; // pixel
+
+function onPointerDown(ev){
+  if(ev.button !== 0) return;
+  closeAllFloating();
+
+  const cardEl = ev.target.closest?.('[data-type="card"]');
+  if(cardEl){
+    const a = getAssoc(cardEl.dataset.aid);
+    if(a) openCardPopover(cardEl, a, cardEl.dataset.side);
+    ev.preventDefault();
+    return;
+  }
+
+  const t = ev.target.closest?.('[data-type]');
+  const type = t?.dataset?.type;
+
+  /* modalità associazione */
+  if(state.mode === 'assoc' && (type === 'entity-body' || type === 'entity-label')){
+    const eid = t.dataset.id;
+    if(!state.pendingAssocFrom){
+      state.pendingAssocFrom = eid;
+      updateHint();
+      return;
+    }
+    if(state.pendingAssocFrom !== eid){
+      createAssoc(state.pendingAssocFrom, eid);
+    }
+    return;
+  }
+
+  /* etichetta attributo: rinomina immediata */
+  if(type === 'attr-label'){
+    const ownerType = t.dataset.ownerType;
+    const ownerId = t.dataset.ownerId;
+    const attrId = t.dataset.attrId;
+    if(ownerType === 'entity'){
+      const e = getEntity(ownerId);
+      const a = e?.attrs?.find(x => x.id === attrId);
+      if(e && a){
+        state.selection = { type:'entityAttr', id:e.id, attrId:a.id };
+        renderAll();
+        attrToolbar.style.display = 'none';
+        startAttrEdit(e, a);
+      }
+    }else{
+      const a = getAssoc(ownerId);
+      const at = a?.attrs?.find(x => x.id === attrId);
+      if(a && at){
+        state.selection = { type:'assocAttr', id:a.id, attrId:at.id };
+        renderAll();
+        attrToolbar.style.display = 'none';
+        startAssocAttrEdit(a, at);
+      }
+    }
+    ev.preventDefault();
+    return;
+  }
+
+  /* pallino attributo: selezione + drag */
+  if(type === 'attr-dot'){
+    const ownerType = t.dataset.ownerType;
+    const ownerId = t.dataset.ownerId;
+    const attrId = t.dataset.attrId;
+    if(ownerType === 'entity'){
+      const e = getEntity(ownerId);
+      const a = e?.attrs?.find(x => x.id === attrId);
+      if(!e || !a) return;
+      state.selection = { type:'entityAttr', id:e.id, attrId:a.id };
+      const {x:ax, y:ay} = attrAbs(e, a);
+      const p = toWorld(ev);
+      drag = { type:'attr', ownerType:'entity', ownerId:e.id, attrId:a.id,
+               offX:p.x-ax, offY:p.y-ay, moved:false,
+               startX:ev.clientX, startY:ev.clientY };
+    }else{
+      const a = getAssoc(ownerId);
+      const at = a?.attrs?.find(x => x.id === attrId);
+      if(!a || !at) return;
+      state.selection = { type:'assocAttr', id:a.id, attrId:at.id };
+      const {x:ax, y:ay} = assocAttrAbs(a, at);
+      const p = toWorld(ev);
+      drag = { type:'attr', ownerType:'assoc', ownerId:a.id, attrId:at.id,
+               offX:p.x-ax, offY:p.y-ay, moved:false,
+               startX:ev.clientX, startY:ev.clientY };
+    }
+    svg.setPointerCapture?.(ev.pointerId);
+    renderAll();
+    ev.preventDefault();
+    return;
+  }
+
+  /* etichetta entità: rinomina immediata */
+  if(type === 'entity-label'){
+    const e = getEntity(t.dataset.id);
+    if(e){
+      state.selection = { type:'entity', id:e.id };
+      renderAll();
+      startEntityEdit(e);
+    }
+    ev.preventDefault();
+    return;
+  }
+
+  /* corpo entità: selezione + tendina + drag */
+  if(type === 'entity-body'){
+    const e = getEntity(t.dataset.id);
+    if(!e) return;
+    state.selection = { type:'entity', id:e.id };
+    const p = toWorld(ev);
+    drag = { type:'entity', id:e.id, offX:p.x-e.x, offY:p.y-e.y, moved:false,
+             startX:ev.clientX, startY:ev.clientY };
+    svg.setPointerCapture?.(ev.pointerId);
+    renderAll();
+    ev.preventDefault();
+    return;
+  }
+
+  /* etichetta associazione: rinomina immediata */
+  if(type === 'assoc-label'){
+    const a = getAssoc(t.dataset.id);
+    if(a){
+      state.selection = { type:'assoc', id:a.id };
+      renderAll();
+      startAssocEdit(a);
+    }
+    ev.preventDefault();
+    return;
+  }
+
+  /* corpo associazione: selezione + tendina + drag */
+  if(type === 'assoc-body'){
+    const a = getAssoc(t.dataset.id);
+    if(!a) return;
+    state.selection = { type:'assoc', id:a.id };
+    const c = assocCenter(a);
+    const p = toWorld(ev);
+    drag = { type:'assoc', id:a.id, offX:p.x-c.x, offY:p.y-c.y, moved:false,
+             startX:ev.clientX, startY:ev.clientY };
+    svg.setPointerCapture?.(ev.pointerId);
+    renderAll();
+    ev.preventDefault();
+    return;
+  }
+
+  /* sfondo */
+  if(state.mode === 'entity'){
+    const p = toWorld(ev);
+    createEntityAt(p.x, p.y);
+    ev.preventDefault();
+    return;
+  }
+
+  state.selection = null;
+  renderAll();
+  pan = { sx:ev.clientX, sy:ev.clientY, vx:state.view.x, vy:state.view.y };
+  svg.setPointerCapture?.(ev.pointerId);
+}
+
+function onPointerMove(ev){
+  if(drag){
+    const ddx = ev.clientX - (drag.startX || ev.clientX);
+    const ddy = ev.clientY - (drag.startY || ev.clientY);
+
+    if(drag.type === 'attr'){
+      const p = toWorld(ev);
+      if(drag.ownerType === 'entity'){
+        const e = getEntity(drag.ownerId);
+        const a = e?.attrs?.find(x => x.id === drag.attrId);
+        if(!e || !a) return;
+        let ax = p.x - drag.offX;
+        let ay = p.y - drag.offY;
+        const {w,h} = entitySize(e);
+        const cx = e.x + w/2, cy = e.y + h/2;
+        const m = 14;
+        const left = cx - w/2, right = cx + w/2;
+        const top = cy - h/2, bottom = cy + h/2;
+        if(ax > left - m && ax < right + m && ay > top - m && ay < bottom + m){
+          const dl = Math.abs(ax - (left - m));
+          const dr = Math.abs((right + m) - ax);
+          const dt = Math.abs(ay - (top - m));
+          const db = Math.abs((bottom + m) - ay);
+          const min = Math.min(dl, dr, dt, db);
+          if(min === dl) ax = left - m;
+          else if(min === dr) ax = right + m;
+          else if(min === dt) ay = top - m;
+          else ay = bottom + m;
+        }
+        a.dx = Math.round(ax - cx);
+        a.dy = Math.round(ay - cy);
+      }else{
+        const a = getAssoc(drag.ownerId);
+        const at = a?.attrs?.find(x => x.id === drag.attrId);
+        if(!a || !at) return;
+        const c = assocCenter(a);
+        const g = assocGeom(a);
+        const halfW = g ? g.halfW : 36;
+        const halfH = g ? g.halfH : 24;
+        let ax = p.x - drag.offX;
+        let ay = p.y - drag.offY;
+        const m = 12;
+        if(ax > c.x - halfW - m && ax < c.x + halfW + m && ay > c.y - halfH - m && ay < c.y + halfH + m){
+          const dl = Math.abs(ax - (c.x - halfW - m));
+          const dr = Math.abs((c.x + halfW + m) - ax);
+          const dt = Math.abs(ay - (c.y - halfH - m));
+          const db = Math.abs((c.y + halfH + m) - ay);
+          const min = Math.min(dl, dr, dt, db);
+          if(min === dl) ax = c.x - halfW - m;
+          else if(min === dr) ax = c.x + halfW + m;
+          else if(min === dt) ay = c.y - halfH - m;
+          else ay = c.y + halfH + m;
+        }
+        at.dx = Math.round(ax - c.x);
+        at.dy = Math.round(ay - c.y);
+      }
+      if(Math.hypot(ddx, ddy) >= DRAG_THRESHOLD) drag.moved = true;
+      renderCanvas(); updateSelToolbar(); updateAttrToolbar();
+      return;
+    }
+
+    if(drag.type === 'entity'){
+      if(!drag.moved && Math.hypot(ddx, ddy) < DRAG_THRESHOLD) return;
+      const e = getEntity(drag.id);
+      if(!e) return;
+      const p = toWorld(ev);
+      e.x = Math.round(p.x - drag.offX);
+      e.y = Math.round(p.y - drag.offY);
+      drag.moved = true;
+      renderCanvas(); updateSelToolbar(); updateAttrToolbar();
+      return;
+    }
+
+    if(drag.type === 'assoc'){
+      if(!drag.moved && Math.hypot(ddx, ddy) < DRAG_THRESHOLD) return;
+      const a = getAssoc(drag.id);
+      if(!a) return;
+      const p = toWorld(ev);
+      a.x = Math.round(p.x - drag.offX);
+      a.y = Math.round(p.y - drag.offY);
+      drag.moved = true;
+      renderCanvas(); updateSelToolbar(); updateAttrToolbar();
+      return;
+    }
+  }
+
+  if(pan){
+    state.view.x = pan.vx + (ev.clientX - pan.sx);
+    state.view.y = pan.vy + (ev.clientY - pan.sy);
+    applyView();
+    updateSelToolbar();
+    updateAttrToolbar();
+  }
+}
+
+function onPointerUp(ev){
+  if(drag){
+    if(drag.moved) pushEdit();
+    drag = null;
+    persist();
+  }
+  if(pan){
+    pan = null;
+    persist();
+  }
+}
+
+svg.addEventListener('pointerdown', onPointerDown);
+window.addEventListener('pointermove', onPointerMove);
+window.addEventListener('pointerup', onPointerUp);
+
+document.addEventListener('pointerdown', ev => {
+  if(ctxMenu.contains(ev.target) || cardPopover.contains(ev.target)) return;
+  if(ev.target.closest?.('#svg')) return;
+  closeAllFloating();
+});
+
+/* right-click */
+svg.addEventListener('contextmenu', ev => {
+  const attr = ev.target.closest?.('[data-type="attr-dot"], [data-type="attr-label"]');
+  if(attr){
+    openAttrContextMenu(ev, attr.dataset.ownerType, attr.dataset.ownerId, attr.dataset.attrId);
+    return;
+  }
+
+  const card = ev.target.closest?.('[data-type="card"]');
+  if(card){
+    const a = getAssoc(card.dataset.aid);
+    if(a){
+      ev.preventDefault();
+      openContextMenu(ev.clientX, ev.clientY, [
+        { label:'(0..1)', onClick:()=>{ pushEdit(); if(card.dataset.side==='from') a.fromCard='0..1'; else a.toCard='0..1'; renderAll(); persist(); } },
+        { label:'(1..1)', onClick:()=>{ pushEdit(); if(card.dataset.side==='from') a.fromCard='1..1'; else a.toCard='1..1'; renderAll(); persist(); } },
+        { label:'(0..N)', onClick:()=>{ pushEdit(); if(card.dataset.side==='from') a.fromCard='0..N'; else a.toCard='0..N'; renderAll(); persist(); } },
+        { label:'(1..N)', onClick:()=>{ pushEdit(); if(card.dataset.side==='from') a.fromCard='1..N'; else a.toCard='1..N'; renderAll(); persist(); } }
+      ]);
+      return;
+    }
+  }
+
+  const ent = ev.target.closest?.('[data-type="entity-body"], [data-type="entity-label"]');
+  if(ent){
+    ev.preventDefault();
+    const e = getEntity(ent.dataset.id);
+    if(!e) return;
+    state.selection = { type:'entity', id:e.id };
+    renderAll();
+    openContextMenu(ev.clientX, ev.clientY, [
+      { label:'✏️ Rinomina', onClick:()=>startEntityEdit(e) },
+      { label:'⧉ Duplica (Ctrl+D)', onClick:()=>duplicateSelection() },
+      { type:'sep' },
+      { label:'+○ Attributo normale', onClick:()=>addAttrToEntity(e, false) },
+      { label:'+● Attributo identificatore', onClick:()=>addAttrToEntity(e, true) },
+      { label:'+◇ Associazione', onClick:()=>{ setMode('assoc'); state.pendingAssocFrom=e.id; updateHint(); } },
+      { type:'sep' },
+      { label:'🗑 Elimina (Del)', cls:'danger', onClick:()=>deleteSelection() }
+    ]);
+    return;
+  }
+
+  const assoc = ev.target.closest?.('[data-type="assoc-body"], [data-type="assoc-label"]');
+  if(assoc){
+    ev.preventDefault();
+    const a = getAssoc(assoc.dataset.id);
+    if(!a) return;
+    state.selection = { type:'assoc', id:a.id };
+    renderAll();
+    openContextMenu(ev.clientX, ev.clientY, [
+      { label:'+○ Attributo', onClick:()=>addAttrToAssoc(a) },
+      { label:'⧉ Duplica', onClick:()=>duplicateSelection() },
+      { type:'sep' },
+      { label:'🗑 Elimina', cls:'danger', onClick:()=>deleteSelection() }
+    ]);
+    return;
+  }
+
+  ev.preventDefault();
+  openContextMenu(ev.clientX, ev.clientY, [
+    { label:'+ Entità', onClick:()=>{ const p = toWorld(ev); createEntityAt(p.x, p.y); } },
+    { label:'+ Associazione', onClick:()=>setMode('assoc') },
+    { label:'↶ Annulla (Ctrl+Z)', onClick:()=>history.undo() },
+    { label:'↷ Ripristina (Ctrl+Y)', onClick:()=>history.redo() }
+  ]);
+});
+
+/* zoom */
+svg.addEventListener('wheel', ev => {
+  ev.preventDefault();
+  const r = svgRect();
+  const sx = ev.clientX - r.left, sy = ev.clientY - r.top;
+  const oldK = state.view.k;
+  const newK = Math.min(2.5, Math.max(0.3, oldK * Math.exp(-ev.deltaY*0.001)));
+  const wx = (sx - state.view.x)/oldK;
+  const wy = (sy - state.view.y)/oldK;
+  state.view.k = newK;
+  state.view.x = sx - wx*newK;
+  state.view.y = sy - wy*newK;
+  applyView(); updateSelToolbar(); updateAttrToolbar(); persist();
+}, { passive:false });
+
+/* ============================================================
+   MODAL
+   ============================================================ */
+const modalOverlay = $('#modalOverlay'), modalContent = $('#modalContent');
+function openModal(html){ modalContent.innerHTML = html; modalOverlay.classList.add('open'); }
+function closeModal(){ modalOverlay.classList.remove('open'); modalContent.innerHTML = ''; }
+modalOverlay.addEventListener('click', ev => { if(ev.target === modalOverlay) closeModal(); });
+
+/* ============================================================
+   CONVERSIONE MODELLO LOGICO
+   ============================================================ */
+function normalizeTableName(name){
+  return String(name || 'TABELLA').trim().toUpperCase().replace(/\s+/g,'_') || 'TABELLA';
+}
+
+function pluralize(name){
+  let s = normalizeTableName(name);
+  if(!s) return 'TABELLE';
+  const last = s.slice(-1);
+  if(last === 'A') return s.slice(0,-1) + 'E';
+  if(last === 'O') return s.slice(0,-1) + 'I';
+  if(last === 'E') return s.slice(0,-1) + 'I';
+  if(last === 'I') return s;
+  if(last === 'U') return s + 'I';
+  return s + 'I';
+}
+
+function ensureUniqueColumn(table, baseName, type, isPk, isFk, nullable){
+  let name = baseName;
+  let i = 1;
+  while(table.columns.some(c => c.name.toLowerCase() === name.toLowerCase())){
+    name = baseName + '_' + i;
+    i++;
+  }
+  table.columns.push({ name, type, pk: isPk, fk: isFk, nullable });
+  return name;
+}
+
+function convertToRelational(){
+  const tables = [];
+  const fks = [];
+  const notes = [];
+
+  for(const e of state.entities){
+    const attrs = e.attrs || [];
+    const pk = attrs.filter(a => a.ident);
+    const other = attrs.filter(a => !a.ident);
+    const tableName = normalizeTableName(e.tableName || pluralize(e.name));
+
+    const cols = [
+      ...pk.map(a => ({ name: a.name, type: a.type || 'INT', pk: true, fk: false, nullable: false })),
+      ...other.map(a => ({ name: a.name, type: a.type || 'VARCHAR(255)', pk: false, fk: false, nullable: true }))
+    ];
+
+    tables.push({
+      name: tableName,
+      entityId: e.id,
+      sourceType: 'entity',
+      sourceId: e.id,
+      columns: cols,
+      pkNames: pk.map(a => a.name)
+    });
+
+    notes.push(`L’entità ${e.name} → relazione ${tableName}.`);
+    if(pk.length) notes.push(`  ${pk.map(a=>a.name).join(', ')} ${pk.length>1?'diventano la PK composta':'diventa la PK'}.`);
+    else notes.push(`  ⚠️ ${e.name} non ha identificatore.`);
+  }
+
+  for(const a of state.associations){
+    const from = getEntity(a.from), to = getEntity(a.to);
+    if(!from || !to) continue;
+
+    const tblFrom = tables.find(t => t.entityId === from.id);
+    const tblTo = tables.find(t => t.entityId === to.id);
+    if(!tblFrom || !tblTo) continue;
+
+    const fromMax = /[NM]/i.test(a.fromCard || '');
+    const toMax = /[NM]/i.test(a.toCard || '');
+    const fromMin0 = /^0/.test(a.fromCard || '');
+    const toMin0 = /^0/.test(a.toCard || '');
+
+    const assocAttrs = a.attrs || [];
+
+    if(fromMax && toMax){
+      const tblName = normalizeTableName(a.tableName || pluralize(a.name));
+      const newTable = {
+        name: tblName,
+        entityId: null,
+        sourceType: 'assoc',
+        sourceId: a.id,
+        columns: [],
+        pkNames: []
+      };
+
+      for(const pk of tblFrom.columns.filter(c => c.pk)){
+        const colName = ensureUniqueColumn(newTable, pk.name, pk.type, true, true, false);
+        newTable.pkNames.push(colName);
+        fks.push({ table: tblName, columns: [colName], refTable: tblFrom.name, refColumns: [pk.name] });
+      }
+      for(const pk of tblTo.columns.filter(c => c.pk)){
+        const colName = ensureUniqueColumn(newTable, pk.name, pk.type, true, true, false);
+        newTable.pkNames.push(colName);
+        fks.push({ table: tblName, columns: [colName], refTable: tblTo.name, refColumns: [pk.name] });
+      }
+      for(const at of assocAttrs){
+        ensureUniqueColumn(newTable, at.name, at.type || 'VARCHAR(255)', false, false, true);
+      }
+
+      tables.push(newTable);
+      notes.push(`N:M ${a.name}: creata la relazione ${tblName}.`);
+
+    }else if(fromMax && !toMax){
+      const host = tblFrom, ref = tblTo;
+      const nullable = fromMin0;
+      const fkCols = [];
+      for(const pk of ref.columns.filter(c => c.pk)){
+        const colName = ensureUniqueColumn(host, pk.name, pk.type, false, true, nullable);
+        fkCols.push({ name: colName, refCol: pk.name });
+      }
+      if(fkCols.length){
+        fks.push({ table: host.name, columns: fkCols.map(f=>f.name), refTable: ref.name, refColumns: fkCols.map(f=>f.refCol) });
+      }
+      for(const at of assocAttrs){
+        ensureUniqueColumn(host, at.name, at.type || 'VARCHAR(255)', false, false, true);
+      }
+      notes.push(`1:N ${a.name}: FK in ${host.name}.`);
+
+    }else if(!fromMax && toMax){
+      const host = tblTo, ref = tblFrom;
+      const nullable = toMin0;
+      const fkCols = [];
+      for(const pk of ref.columns.filter(c => c.pk)){
+        const colName = ensureUniqueColumn(host, pk.name, pk.type, false, true, nullable);
+        fkCols.push({ name: colName, refCol: pk.name });
+      }
+      if(fkCols.length){
+        fks.push({ table: host.name, columns: fkCols.map(f=>f.name), refTable: ref.name, refColumns: fkCols.map(f=>f.refCol) });
+      }
+      for(const at of assocAttrs){
+        ensureUniqueColumn(host, at.name, at.type || 'VARCHAR(255)', false, false, true);
+      }
+      notes.push(`1:N ${a.name}: FK in ${host.name}.`);
+
+    }else{
+      let host, ref, nullable;
+      if(fromMin0 && !toMin0){ host = tblTo; ref = tblFrom; nullable = toMin0; }
+      else if(!fromMin0 && toMin0){ host = tblFrom; ref = tblTo; nullable = fromMin0; }
+      else { host = tblFrom; ref = tblTo; nullable = fromMin0; }
+
+      const fkCols = [];
+      for(const pk of ref.columns.filter(c => c.pk)){
+        const colName = ensureUniqueColumn(host, pk.name, pk.type, false, true, nullable);
+        fkCols.push({ name: colName, refCol: pk.name });
+      }
+      if(fkCols.length){
+        fks.push({ table: host.name, columns: fkCols.map(f=>f.name), refTable: ref.name, refColumns: fkCols.map(f=>f.refCol) });
+      }
+      for(const at of assocAttrs){
+        ensureUniqueColumn(host, at.name, at.type || 'VARCHAR(255)', false, false, true);
+      }
+      notes.push(`1:1 ${a.name}: FK in ${host.name}.`);
+    }
+  }
+
+  return { tables, fks, notes };
+}
+
+/* ============================================================
+   MODELLO LOGICO MODALE
+   ============================================================ */
+function getLogicalModel(){
+  if(!state.logicalModel){
+    const conv = convertToRelational();
+    state.logicalModel = {
+      tables: conv.tables,
+      fks: conv.fks,
+      notes: conv.notes,
+      manual: false
+    };
+  }
+  return state.logicalModel;
+}
+
+function renderModelView(){
+  const model = getLogicalModel();
+  const tables = model.tables || [];
+  const fks = model.fks || [];
+
+  let html = `<h3 style="margin-bottom:4px">Schema Relazionale</h3>
+    <p style="font-size:11px;color:#57606a;margin:0 0 14px">
+      PK <u>sottolineate</u> · FK indicate con FK→Tabella · relazioni al plurale
+    </p>`;
+
+  if(model.manual){
+    html += `<div style="background:#fff8c5;border:1px solid #d4a72c;border-radius:6px;padding:8px 12px;margin-bottom:12px;font-size:12px">
+      ⚠️ Il modello logico è stato modificato manualmente. Una nuova conversione potrebbe sovrascrivere le modifiche.
+      <button id="regenModel" style="margin-left:8px;padding:3px 8px;font-size:11px">Rigenera da E-R</button>
+    </div>`;
+  }else{
+    html += `<div style="margin-bottom:12px">
+      <button id="regenModel" style="padding:4px 10px;font-size:12px">Rigenera da E-R</button>
+    </div>`;
+  }
+
+  html += `<div id="logicalEditor">`;
+  for(let ti = 0; ti < tables.length; ti++){
+    const t = tables[ti];
+    html += `<div class="logical-table" data-table-index="${ti}">
+      <h4>
+        <input type="text" class="table-name" value="${esc(t.name)}" data-table-index="${ti}">
+        <button class="del-table" data-table-index="${ti}" style="color:#cf222e;padding:2px 6px;font-size:11px" title="Elimina tabella">🗑</button>
+      </h4>
+      <table>
+        <thead><tr>
+          <th>Attributo</th><th>Tipo</th><th>PK</th><th>FK</th><th>Nullable</th><th></th>
+        </tr></thead>
+        <tbody>`;
+
+    for(let ci = 0; ci < t.columns.length; ci++){
+      const c = t.columns[ci];
+      const fk = fks.find(f => f.table === t.name && f.columns.includes(c.name));
+      const isFk = !!fk;
+      const isPk = !!c.pk;
+
+      html += `<tr data-col-index="${ci}">
+        <td><input type="text" class="col-name" value="${esc(c.name)}" data-table-index="${ti}" data-col-index="${ci}"></td>
+        <td><input type="text" class="col-type" value="${esc(c.type || '')}" data-table-index="${ti}" data-col-index="${ci}"></td>
+        <td><input type="checkbox" class="col-pk" ${isPk?'checked':''} data-table-index="${ti}" data-col-index="${ci}"></td>
+        <td><input type="checkbox" class="col-fk" ${isFk?'checked':''} data-table-index="${ti}" data-col-index="${ci}"></td>
+        <td><input type="checkbox" class="col-null" ${c.nullable?'checked':''} data-table-index="${ti}" data-col-index="${ci}"></td>
+        <td><button class="del-col" data-table-index="${ti}" data-col-index="${ci}" style="color:#cf222e;border:none;background:transparent;cursor:pointer;font-size:14px" title="Elimina colonna">🗑</button></td>
+      </tr>`;
+    }
+
+    html += `</tbody></table>
+      <button class="add-col" data-table-index="${ti}" style="margin-top:6px;padding:3px 8px;font-size:11px">+ Aggiungi colonna</button>
+    </div>`;
+  }
+  html += `</div>`;
+
+  html += `<div style="margin-top:12px">
+    <button id="addTableBtn" style="padding:4px 10px;font-size:12px">+ Aggiungi tabella</button>
+  </div>`;
+
+  if(model.notes && model.notes.length){
+    html += `<h3 style="margin:18px 0 6px;font-size:13px">Spiegazione della conversione</h3>
+      <div>${model.notes.map(n => `<div style="font-size:12px;color:#57606a;margin:2px 0">• ${esc(n)}</div>`).join('')}</div>`;
+  }
+
+  html += `<div class="modal-actions"><button id="mClose">Chiudi</button></div>`;
+
+  openModal(html);
+
+  $('#mClose').addEventListener('click', closeModal);
+
+  const regenBtn = $('#regenModel');
+  if(regenBtn){
+    regenBtn.addEventListener('click', () => {
+      if(state.logicalModel.manual){
+        if(!confirm('Il modello logico è stato modificato manualmente. Rigenerare da E-R sovrascriverà le modifiche. Continuare?')) return;
+      }
+      state.logicalModel = null;
+      renderModelView();
+    });
+  }
+
+  modalContent.querySelectorAll('.table-name').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const ti = +inp.dataset.tableIndex;
+      const t = tables[ti];
+      if(!t) return;
+      const oldName = t.name;
+      const newName = normalizeTableName(inp.value);
+      if(!newName) { inp.value = oldName; return; }
+      pushEdit();
+      t.name = newName;
+      for(const fk of fks){
+        if(fk.refTable === oldName) fk.refTable = newName;
+        if(fk.table === oldName) fk.table = newName;
+      }
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.col-name').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const ti = +inp.dataset.tableIndex, ci = +inp.dataset.colIndex;
+      const t = tables[ti]; if(!t) return;
+      const c = t.columns[ci]; if(!c) return;
+      const oldName = c.name;
+      const newName = inp.value.trim();
+      if(!newName) { inp.value = oldName; return; }
+      pushEdit();
+      c.name = newName;
+      for(const fk of fks){
+        const idx = fk.columns.indexOf(oldName);
+        if(idx >= 0 && fk.table === t.name) fk.columns[idx] = newName;
+        const ridx = fk.refColumns.indexOf(oldName);
+        if(ridx >= 0 && fk.refTable === t.name) fk.refColumns[ridx] = newName;
+      }
+      if(t.pkNames){
+        const pi = t.pkNames.indexOf(oldName);
+        if(pi >= 0) t.pkNames[pi] = newName;
+      }
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.col-type').forEach(inp => {
+    inp.addEventListener('change', () => {
+      const ti = +inp.dataset.tableIndex, ci = +inp.dataset.colIndex;
+      const t = tables[ti]; if(!t) return;
+      const c = t.columns[ci]; if(!c) return;
+      pushEdit();
+      c.type = inp.value.trim() || 'VARCHAR(255)';
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.col-pk').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const ti = +chk.dataset.tableIndex, ci = +chk.dataset.colIndex;
+      const t = tables[ti]; if(!t) return;
+      const c = t.columns[ci]; if(!c) return;
+      pushEdit();
+      c.pk = chk.checked;
+      if(c.pk){
+        if(!t.pkNames) t.pkNames = [];
+        if(!t.pkNames.includes(c.name)) t.pkNames.push(c.name);
+      }else{
+        t.pkNames = (t.pkNames || []).filter(n => n !== c.name);
+      }
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.col-fk').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const ti = +chk.dataset.tableIndex, ci = +chk.dataset.colIndex;
+      const t = tables[ti]; if(!t) return;
+      const c = t.columns[ci]; if(!c) return;
+      pushEdit();
+      c.fk = chk.checked;
+      if(!c.fk){
+        for(let i = fks.length-1; i >= 0; i--){
+          const fk = fks[i];
+          if(fk.table === t.name && fk.columns.includes(c.name)){
+            fks.splice(i, 1);
+          }
+        }
+      }
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.col-null').forEach(chk => {
+    chk.addEventListener('change', () => {
+      const ti = +chk.dataset.tableIndex, ci = +chk.dataset.colIndex;
+      const t = tables[ti]; if(!t) return;
+      const c = t.columns[ci]; if(!c) return;
+      pushEdit();
+      c.nullable = chk.checked;
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.del-col').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ti = +btn.dataset.tableIndex, ci = +btn.dataset.colIndex;
+      const t = tables[ti]; if(!t) return;
+      const c = t.columns[ci]; if(!c) return;
+      pushEdit();
+      t.columns.splice(ci, 1);
+      t.pkNames = (t.pkNames || []).filter(n => n !== c.name);
+      for(let i = fks.length-1; i >= 0; i--){
+        const fk = fks[i];
+        if(fk.table === t.name && fk.columns.includes(c.name)) fks.splice(i, 1);
+      }
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.add-col').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ti = +btn.dataset.tableIndex;
+      const t = tables[ti]; if(!t) return;
+      pushEdit();
+      ensureUniqueColumn(t, 'nuovo_attributo', 'VARCHAR(255)', false, false, true);
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  modalContent.querySelectorAll('.del-table').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const ti = +btn.dataset.tableIndex;
+      const t = tables[ti]; if(!t) return;
+      if(!confirm(`Eliminare la tabella ${t.name}?`)) return;
+      pushEdit();
+      tables.splice(ti, 1);
+      for(let i = fks.length-1; i >= 0; i--){
+        const fk = fks[i];
+        if(fk.table === t.name || fk.refTable === t.name) fks.splice(i, 1);
+      }
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  });
+
+  const addTableBtn = $('#addTableBtn');
+  if(addTableBtn){
+    addTableBtn.addEventListener('click', () => {
+      pushEdit();
+      const name = 'NUOVA_TABELLA_' + (tables.length + 1);
+      const t = {
+        name,
+        entityId: null,
+        sourceType: 'manual',
+        sourceId: null,
+        columns: [{ name: 'id', type: 'INT', pk: true, fk: false, nullable: false }],
+        pkNames: ['id']
+      };
+      tables.push(t);
+      state.logicalModel.manual = true;
+      persist();
+      renderModelView();
+    });
+  }
+}
+
+function generateSQL(){
+  const model = getLogicalModel();
+  const tables = model.tables || [];
+  const fks = model.fks || [];
+  let sql = '-- Schema SQL generato da ERD Studio\n\n';
+
+  const withFk = new Set(fks.map(f => f.table));
+  const ordered = [
+    ...tables.filter(t => !withFk.has(t.name)),
+    ...tables.filter(t => withFk.has(t.name))
+  ];
+
+  for(const t of ordered){
+    const lines = [];
+    const pkCols = (t.columns || []).filter(c => c.pk).map(c => c.name);
+
+    for(const c of (t.columns || [])){
+      let line = `  ${c.name} ${c.type || 'VARCHAR(255)'}`;
+      if(!c.nullable && !c.pk) line += ' NOT NULL';
+      lines.push(line);
+    }
+
+    if(pkCols.length) lines.push(`  PRIMARY KEY (${pkCols.join(', ')})`);
+
+    for(const fk of fks.filter(f => f.table === t.name)){
+      lines.push(`  FOREIGN KEY (${fk.columns.join(', ')}) REFERENCES ${fk.refTable}(${fk.refColumns.join(', ')})`);
+    }
+
+    sql += `CREATE TABLE ${t.name} (\n${lines.join(',\n')}\n);\n\n`;
+  }
+
+  return sql;
+}
+
+function showSQL(){
+  const sql = generateSQL();
+  openModal(`
+    <h3>Codice SQL</h3>
+    <div class="sql-view" style="margin-top:8px">${esc(sql)}</div>
+    <div class="modal-actions">
+      <button id="mCopy">Copia</button>
+      <button id="mClose">Chiudi</button>
+    </div>
+  `);
+  $('#mClose').addEventListener('click', closeModal);
+  $('#mCopy').addEventListener('click', () => navigator.clipboard.writeText(sql).catch(()=>{}));
+}
+
+function validate(){
+  const issues = [];
+  for(const e of state.entities){
+    const attrs = e.attrs || [];
+    if(!attrs.some(a => a.ident)){
+      issues.push({ level:'warn', msg:`L’entità “${e.name}” non ha un identificatore.` });
+    }
+    const names = new Set();
+    for(const a of attrs){
+      if(names.has(a.name)) issues.push({ level:'err', msg:`Attributo duplicato “${a.name}” in ${e.name}.` });
+      names.add(a.name);
+    }
+  }
+  for(const a of state.associations){
+    if(!/^(\d+\.\.(\d+|[NM])|[NM])$/i.test(a.fromCard||'') ||
+       !/^(\d+\.\.(\d+|[NM])|[NM])$/i.test(a.toCard||'')){
+      issues.push({ level:'err', msg:`Cardinalità non valida in “${a.name}”.` });
+    }
+  }
+  if(!issues.length) issues.push({ level:'ok', msg:'Nessun problema rilevato.' });
+
+  openModal(`
+    <h3>Validazione</h3>
+    <div style="margin-top:10px">${issues.map(i =>
+      `<div class="issue ${i.level==='err'?'err':i.level==='warn'?'warn':'ok'}">${esc(i.msg)}</div>`
+    ).join('')}</div>
+    <div class="modal-actions"><button id="mClose">Chiudi</button></div>
+  `);
+  $('#mClose').addEventListener('click', closeModal);
+}
+
+/* ============================================================
+   BOUNDING BOX E GENERAZIONE SVG
+   ============================================================ */
+function getDiagramBBox(){
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  const expand = (x, y, m = 40) => {
+    minX = Math.min(minX, x - m);
+    minY = Math.min(minY, y - m);
+    maxX = Math.max(maxX, x + m);
+    maxY = Math.max(maxY, y + m);
+  };
+
+  for(const e of state.entities){
+    const {w,h} = entitySize(e);
+    expand(e.x, e.y);
+    expand(e.x + w, e.y + h);
+    for(const a of (e.attrs || [])){
+      const p = attrAbs(e, a);
+      expand(p.x - 30, p.y - 30);
+      expand(p.x + 80, p.y + 40);
+    }
+  }
+
+  for(const a of state.associations){
+    const g = assocGeom(a);
+    if(!g) continue;
+    expand(g.c.x - g.halfW - 80, g.c.y - g.halfH - 60);
+    expand(g.c.x + g.halfW + 80, g.c.y + g.halfH + 60);
+    for(const at of (a.attrs || [])){
+      const p = assocAttrAbs(a, at);
+      expand(p.x - 30, p.y - 30);
+      expand(p.x + 80, p.y + 40);
+    }
+  }
+
+  if(!isFinite(minX)){ minX = 0; minY = 0; maxX = 800; maxY = 600; }
+  return { x: minX, y: minY, w: maxX - minX, h: maxY - minY };
+}
+
+function buildDiagramSVG(){
+  const savedSelection = state.selection;
+  state.selection = null;
+  renderCanvas();
+
+  const bbox = getDiagramBBox();
+  const pad = 40;
+  const W = bbox.w + pad*2;
+  const H = bbox.h + pad*2;
+
+  const clone = svg.cloneNode(true);
+  clone.querySelector('#world')?.removeAttribute('transform');
+  clone.setAttribute('xmlns','http://www.w3.org/2000/svg');
+  clone.setAttribute('viewBox', `${bbox.x - pad} ${bbox.y - pad} ${W} ${H}`);
+  clone.setAttribute('width', W);
+  clone.setAttribute('height', H);
+
+  const xml = new XMLSerializer().serializeToString(clone);
+
+  state.selection = savedSelection;
+  renderAll();
+
+  return { svg: xml, width: W, height: H, bbox };
+}
+
+function buildLogicalHTML(){
+  const model = getLogicalModel();
+  const tables = model.tables || [];
+  const fks = model.fks || [];
+
+  let html = `<div style="font-family:ui-monospace,monospace;font-size:13px;line-height:1.8;white-space:pre-wrap;padding:16px">`;
+  html += `<h2 style="font-size:16px;margin:0 0 14px;font-family:system-ui,sans-serif">MODELLO LOGICO</h2>`;
+
+  for(const t of tables){
+    const parts = t.columns.map(c => {
+      let s = c.name;
+      if(c.pk) s = `<u>${esc(s)}</u>`;
+      if(c.fk){
+        const fk = fks.find(f => f.table === t.name && f.columns.includes(c.name));
+        if(fk) s += ` <span style="color:#0969da;font-size:10px;font-weight:700">FK→${esc(fk.refTable)}</span>`;
+        else s += ` <span style="color:#0969da;font-size:10px;font-weight:700">FK</span>`;
+      }
+      return s;
+    });
+    html += `<b>${esc(t.name)}</b> (${parts.join(', ')})<br><br>`;
+  }
+
+  html += `</div>`;
+  return html;
+}
+
+function downloadBlob(name, blob){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function downloadText(name, text, mime='text/plain'){
+  downloadBlob(name, new Blob([text], { type: mime }));
+}
+
+function exportPNG(){
+  const { svg: xml, width, height } = buildDiagramSVG();
+  const img = new Image();
+  img.onload = () => {
+    const c = document.createElement('canvas');
+    c.width = width * 2;
+    c.height = height * 2;
+    const ctx = c.getContext('2d');
+    ctx.scale(2,2);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0,0,width,height);
+    ctx.drawImage(img,0,0,width,height);
+    c.toBlob(b => b && downloadBlob('erd-studio.png', b), 'image/png');
+  };
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+}
+
+function exportSVG(){
+  const { svg: xml } = buildDiagramSVG();
+  downloadText('erd-studio.svg', xml, 'image/svg+xml');
+}
+
+/* ============================================================
+   STAMPA
+   ============================================================ */
+let printMode = null;
+
+function openPrintPreview(mode){
+  printMode = mode;
+  renderPrintPreview();
+  printPreview.classList.add('open');
+}
+
+function renderPrintPreview(){
+  const format = $('#ppFormat').value;
+  const orientation = $('#ppOrientation').value;
+  const scale = $('#ppScale').value;
+
+  const sizes = { A4: { w: 210, h: 297 }, A3: { w: 297, h: 420 } };
+  const page = sizes[format] || sizes.A4;
+  let pw = page.w, ph = page.h;
+  if(orientation === 'landscape'){ [pw, ph] = [ph, pw]; }
+
+  let contentHtml = '';
+
+  if(printMode === 'diagram' || printMode === 'both'){
+    const { svg: xml, width, height } = buildDiagramSVG();
+    const margin = 15;
+    const availW = pw - margin*2;
+    const availH = ph - margin*2;
+    const svgWmm = width * 0.264583;
+    const svgHmm = height * 0.264583;
+    let s = Math.min(availW / svgWmm, availH / svgHmm);
+    if(scale !== 'fit') s = parseFloat(scale) || 1;
+    const displayW = svgWmm * s;
+    const displayH = svgHmm * s;
+    contentHtml += `<div style="display:flex; justify-content:center; align-items:center; width:${pw}mm; height:${ph}mm; padding:${margin}mm; box-sizing:border-box; page-break-after: always;">
+      <div style="width:${displayW}mm; height:${displayH}mm;">${xml.replace('<svg ', `<svg style="width:100%;height:100%" `)}</div>
+    </div>`;
+  }
+
+  if(printMode === 'model' || printMode === 'both'){
+    const modelHtml = buildLogicalHTML();
+    contentHtml += `<div style="page-break-before: always; width:${pw}mm; min-height:${ph}mm; padding:15mm; box-sizing:border-box; background:#fff; color:#000; font-size:12pt;">${modelHtml}</div>`;
+  }
+
+  ppBody.innerHTML = `<div class="print-preview-page" style="width:${pw}mm; min-height:${ph}mm; background:#fff;">${contentHtml}</div>`;
+}
+
+$('#ppFormat').addEventListener('change', renderPrintPreview);
+$('#ppOrientation').addEventListener('change', renderPrintPreview);
+$('#ppScale').addEventListener('change', renderPrintPreview);
+$('#ppClose').addEventListener('click', () => printPreview.classList.remove('open'));
+$('#ppPrint').addEventListener('click', () => doPrint());
+
+function doPrint(){
+  const format = $('#ppFormat').value;
+  const orientation = $('#ppOrientation').value;
+  const scale = $('#ppScale').value;
+
+  const sizes = { A4: { w: 210, h: 297 }, A3: { w: 297, h: 420 } };
+  const page = sizes[format] || sizes.A4;
+  let pw = page.w, ph = page.h;
+  if(orientation === 'landscape'){ [pw, ph] = [ph, pw]; }
+
+  let contentHtml = '';
+
+  if(printMode === 'diagram' || printMode === 'both'){
+    const { svg: xml, width, height } = buildDiagramSVG();
+    const margin = 15;
+    const availW = pw - margin*2;
+    const availH = ph - margin*2;
+    const svgWmm = width * 0.264583;
+    const svgHmm = height * 0.264583;
+    let s = Math.min(availW / svgWmm, availH / svgHmm);
+    if(scale !== 'fit') s = parseFloat(scale) || 1;
+    const displayW = svgWmm * s;
+    const displayH = svgHmm * s;
+    contentHtml += `<div style="display:flex; justify-content:center; align-items:center; width:${pw}mm; height:${ph}mm; padding:${margin}mm; box-sizing:border-box; page-break-after: always;">
+      <div style="width:${displayW}mm; height:${displayH}mm;">${xml.replace('<svg ', `<svg style="width:100%;height:100%" `)}</div>
+    </div>`;
+  }
+
+  if(printMode === 'model' || printMode === 'both'){
+    const modelHtml = buildLogicalHTML();
+    contentHtml += `<div style="page-break-before: always; width:${pw}mm; min-height:${ph}mm; padding:15mm; box-sizing:border-box; background:#fff; color:#000; font-size:12pt;">${modelHtml}</div>`;
+  }
+
+  printContainer.innerHTML = `<style>
+    @page { size: ${pw}mm ${ph}mm; margin: 0; }
+    body { margin: 0; padding: 0; background: #fff; }
+    #printContainer { display: block !important; }
+  </style>${contentHtml}`;
+
+  printContainer.style.display = 'block';
+  setTimeout(() => {
+    window.print();
+    printContainer.style.display = 'none';
+    printPreview.classList.remove('open');
+  }, 100);
+}
+
+$('#btnPrint').addEventListener('click', () => {
+  openModal(`
+    <h3>Stampa / Esporta</h3>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:12px">
+      <button data-action="print-diagram" style="text-align:left;padding:8px 12px">🖨️ Stampa diagramma E-R</button>
+      <button data-action="print-model" style="text-align:left;padding:8px 12px">🖨️ Stampa modello logico</button>
+      <button data-action="print-both" style="text-align:left;padding:8px 12px">🖨️ Stampa diagramma E-R + modello logico</button>
+      <hr style="border:none;border-top:1px solid #d0d7de;margin:4px 0">
+      <button data-action="export-png" style="text-align:left;padding:8px 12px">🖼️ Esporta diagramma E-R in PNG</button>
+      <button data-action="export-svg" style="text-align:left;padding:8px 12px">🖼️ Esporta diagramma E-R in SVG</button>
+    </div>
+    <div class="modal-actions"><button id="mClose">Chiudi</button></div>
+  `);
+  $('#mClose').addEventListener('click', closeModal);
+  modalContent.querySelectorAll('[data-action]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      closeModal();
+      const action = btn.dataset.action;
+      if(action === 'print-diagram') openPrintPreview('diagram');
+      else if(action === 'print-model') openPrintPreview('model');
+      else if(action === 'print-both') openPrintPreview('both');
+      else if(action === 'export-png') exportPNG();
+      else if(action === 'export-svg') exportSVG();
+    });
+  });
+});
+
+/* ============================================================
+   TOOLBAR PRINCIPALE
+   ============================================================ */
+$('#toolSelect').addEventListener('click', () => setMode('select'));
+$('#toolAssoc').addEventListener('click', () => setMode('assoc'));
+$('#toolEntity').addEventListener('click', () => setMode('entity'));
+$('#toolDelete').addEventListener('click', deleteSelection);
+
+$('#btnNew').addEventListener('click', () => {
+  if(!confirm('Nuovo progetto?')) return;
+  pushEdit();
+  state.entities = []; state.associations = []; state.nextId = 1;
+  state.selection = null; state.view = {x:40,y:40,k:1}; state.mode = 'select';
+  state.pendingAssocFrom = null;
+  state.logicalModel = null;
+  setMode('select');
+  renderAll(); persist();
+});
+$('#btnSave').addEventListener('click', () => { persist(); alert('Salvato.'); });
+$('#btnLoad').addEventListener('click', () => fileInput.click());
+$('#btnUndo').addEventListener('click', () => history.undo());
+$('#btnRedo').addEventListener('click', () => history.redo());
+$('#btnExportJSON').addEventListener('click', () => {
+  downloadText('erd-studio.json', JSON.stringify({
+    entities:state.entities, associations:state.associations,
+    nextId:state.nextId, view:state.view, logicalModel: state.logicalModel }, null, 2), 'application/json');
+});
+$('#btnExportPNG').addEventListener('click', exportPNG);
+$('#btnExportSVG').addEventListener('click', exportSVG);
+$('#btnModel').addEventListener('click', renderModelView);
+$('#btnSQL').addEventListener('click', showSQL);
+$('#btnValidate').addEventListener('click', validate);
+
+fileInput.addEventListener('change', ev => {
+  const f = ev.target.files?.[0];
+  if(!f) return;
+  f.text().then(t => {
+    try{
+      const d = JSON.parse(t);
+      pushEdit();
+      state.entities = d.entities || [];
+      state.associations = d.associations || [];
+      state.nextId = d.nextId || Date.now();
+      state.view = d.view || {x:40,y:40,k:1};
+      state.logicalModel = d.logicalModel || null;
+      state.selection = null;
+      state.pendingAssocFrom = null;
+      normalizeAssociations();
+      setMode('select');
+      renderAll(); persist();
+    }catch(_){ alert('File non valido.'); }
+  });
+  ev.target.value = '';
+});
+
+/* ============================================================
+   SCORCIATOIE
+   ============================================================ */
+window.addEventListener('keydown', ev => {
+  const tag = ev.target?.tagName?.toLowerCase();
+  if(tag === 'input' || tag === 'select' || tag === 'textarea' ||
+     ev.target?.isContentEditable) return;
+
+  const ctrl = ev.ctrlKey || ev.metaKey;
+
+  if(ev.key === 'Delete' || ev.key === 'Backspace'){
+    if(state.selection){ deleteSelection(); ev.preventDefault(); }
+    return;
+  }
+
+  if(ev.key === 'Escape'){
+    setMode('select');
+    state.pendingAssocFrom = null;
+    state.selection = null;
+    closeAllFloating();
+    renderAll();
+    updateHint();
+    return;
+  }
+
+  if(ev.key === 'F2' && state.selection){
+    const s = state.selection;
+    if(s.type === 'entity'){ const e = getEntity(s.id); if(e) startEntityEdit(e); }
+    else if(s.type === 'assoc'){ const a = getAssoc(s.id); if(a) startAssocEdit(a); }
+    else if(s.type === 'entityAttr'){
+      const e = getEntity(s.id); const a = e?.attrs?.find(x => x.id === s.attrId);
+      if(e && a) startAttrEdit(e, a);
+    }else if(s.type === 'assocAttr'){
+      const a = getAssoc(s.id); const at = a?.attrs?.find(x => x.id === s.attrId);
+      if(a && at) startAssocAttrEdit(a, at);
+    }
+    ev.preventDefault(); return;
+  }
+
+  if(ev.key === 'Enter' && state.selection){
+    const s = state.selection;
+    if(s.type === 'entity'){ const e = getEntity(s.id); if(e) startEntityEdit(e); }
+    else if(s.type === 'assoc'){ const a = getAssoc(s.id); if(a) startAssocEdit(a); }
+    else if(s.type === 'entityAttr'){
+      const e = getEntity(s.id); const a = e?.attrs?.find(x => x.id === s.attrId);
+      if(e && a) startAttrEdit(e, a);
+    }else if(s.type === 'assocAttr'){
+      const a = getAssoc(s.id); const at = a?.attrs?.find(x => x.id === s.attrId);
+      if(a && at) startAssocAttrEdit(a, at);
+    }
+    ev.preventDefault(); return;
+  }
+
+  if(ctrl && ev.key.toLowerCase() === 'z'){ history.undo(); ev.preventDefault(); return; }
+  if(ctrl && (ev.key.toLowerCase() === 'y' ||
+              (ev.shiftKey && ev.key.toLowerCase() === 'z'))){ history.redo(); ev.preventDefault(); return; }
+  if(ctrl && ev.key.toLowerCase() === 'c'){ copySelected(); ev.preventDefault(); return; }
+  if(ctrl && ev.key.toLowerCase() === 'v'){ pasteClipboard(); ev.preventDefault(); return; }
+  if(ctrl && ev.key.toLowerCase() === 'x'){ cutSelected(); ev.preventDefault(); return; }
+  if(ctrl && ev.key.toLowerCase() === 'd'){ duplicateSelection(); ev.preventDefault(); return; }
+  if(ctrl && ev.key.toLowerCase() === 'a'){
+    if(state.entities.length){
+      state.selection = { type:'entity', id: state.entities[0].id };
+      renderAll();
+    }
+    ev.preventDefault(); return;
+  }
+  if(ctrl && ev.key.toLowerCase() === 's'){ persist(); ev.preventDefault(); return; }
+
+  if(state.selection && ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(ev.key)){
+    const step = ev.shiftKey ? 10 : 1;
+    const s = state.selection;
+    if(s.type === 'entity'){
+      const e = getEntity(s.id);
+      if(e){
+        pushEdit();
+        if(ev.key==='ArrowUp') e.y -= step;
+        if(ev.key==='ArrowDown') e.y += step;
+        if(ev.key==='ArrowLeft') e.x -= step;
+        if(ev.key==='ArrowRight') e.x += step;
+        renderCanvas(); updateSelToolbar(); updateAttrToolbar(); persist();
+      }
+    }else if(s.type === 'assoc'){
+      const a = getAssoc(s.id);
+      if(a){
+        pushEdit();
+        if(ev.key==='ArrowUp') a.y -= step;
+        if(ev.key==='ArrowDown') a.y += step;
+        if(ev.key==='ArrowLeft') a.x -= step;
+        if(ev.key==='ArrowRight') a.x += step;
+        renderCanvas(); updateSelToolbar(); updateAttrToolbar(); persist();
+      }
+    }
+    ev.preventDefault();
+  }
+});
+
+function copySelected(){
+  const s = state.selection;
+  if(!s) return;
+  if(s.type === 'entity'){
+    const e = getEntity(s.id);
+    if(e) clipboard = { type:'entity', data: JSON.parse(JSON.stringify(e)) };
+  }else if(s.type === 'assoc'){
+    const a = getAssoc(s.id);
+    if(a) clipboard = { type:'assoc', data: JSON.parse(JSON.stringify(a)) };
+  }
+}
+
+function pasteClipboard(){
+  if(!clipboard) return;
+  pushEdit();
+  if(clipboard.type === 'entity'){
+    const e = JSON.parse(JSON.stringify(clipboard.data));
+    e.id = uid('e'); e.x += 30; e.y += 30;
+    e.attrs = (e.attrs||[]).map(a => ({...a, id: uid('at')}));
+    state.entities.push(e);
+    state.selection = { type:'entity', id: e.id };
+  }else{
+    const a = JSON.parse(JSON.stringify(clipboard.data));
+    a.id = uid('a');
+    a.x = (a.x||0) + 30;
+    a.y = (a.y||0) + 30;
+    a.attrs = (a.attrs||[]).map(at => ({...at, id: uid('at')}));
+    state.associations.push(a);
+    state.selection = { type:'assoc', id: a.id };
+  }
+  renderAll(); persist();
+}
+
+function cutSelected(){
+  copySelected();
+  deleteSelection();
+}
+
+/* ============================================================
+   DEMO + AVVIO
+   ============================================================ */
+function demo(){
+  state.entities = [
+    { id:'e1', name:'STUDENTE', x:120, y:160,
+      attrs:[
+        { id:'a1', name:'ID_Studente', type:'INT', ident:true, dx:80, dy:60 },
+        { id:'a2', name:'Nome', type:'VARCHAR(50)', ident:false, dx:70, dy:100 },
+        { id:'a3', name:'Cognome', type:'VARCHAR(50)', ident:false, dx:70, dy:140 }
+      ]},
+    { id:'e2', name:'CORSO', x:520, y:160,
+      attrs:[
+        { id:'a5', name:'ID_Corso', type:'INT', ident:true, dx:80, dy:60 },
+        { id:'a6', name:'Titolo', type:'VARCHAR(100)', ident:false, dx:70, dy:100 }
+      ]}
+  ];
+  state.associations = [
+    { id:'r1', from:'e1', to:'e2', name:'ISCRIZIONE', fromCard:'0..N', toCard:'0..N',
+      x: 380, y: 160, attrs: [
+        { id:'at1', name:'Data_Iscrizione', type:'DATE', ident:false, dx: 0, dy: 80 }
+      ] }
+  ];
+  state.nextId = 20;
+  state.view = { x:60, y:60, k:1 };
+}
+
+(function init(){
+  const saved = loadLocal();
+  if(saved){
+    state.entities = saved.entities;
+    state.associations = saved.associations;
+    state.nextId = saved.nextId || Date.now();
+    state.view = saved.view || { x:40, y:40, k:1 };
+    state.logicalModel = saved.logicalModel || null;
+  }else{
+    demo();
+  }
+  normalizeAssociations();
+  history.init();
+  renderAll();
+})();
+</script>
+</body>
+</html>
